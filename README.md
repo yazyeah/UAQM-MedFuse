@@ -1,474 +1,137 @@
-﻿# SAQM-MedFuse Codes and Reproducibility Package
+# UAQM-MedFuse: Underestimation-Sensitive Quality-Driven Multimodal Fusion for Cuffless Blood Pressure Estimation and BP-Stage Classification
 
-This repository provides the reproducibility code and aggregate paper results for:
+Official refactored, strictly leak-free reproducibility codebase, audited benchmark summaries, and native LaTeX/TikZ architecture sources for:
 
-> SAQM-MedFuse: Safety-aware Quality-driven Multimodal Fusion for Cuffless Blood Pressure Estimation and Risk Stratification
+> **UAQM-MedFuse: Underestimation-Sensitive Quality-Driven Multimodal Fusion for Cuffless Blood Pressure Estimation and BP-stage Classification**  
+> Yuang Zhou\*, Junyuan Qin, and Aoxuan Li  
+> *Dundee International Institute, Central South University, Changsha, China*  
+> *Submitted to Biomedical Signal Processing and Control (BSPC)*
 
-SAQM-MedFuse is a research-stage multimodal framework for joint systolic/diastolic blood pressure (SBP/DBP) estimation and four-level blood pressure risk stratification from synchronized photoplethysmography (PPG) and electrocardiography (ECG). The code is organized to reproduce the main experiment, representative comparison baselines, and the paper-facing major-module ablation suite.
+> **Clinical Scope Disclaimer:** UAQM-MedFuse is an investigational research benchmark designed to study underestimation-sensitive cuffless blood pressure modeling under strict subject-disjoint evaluation. It is **not** clinically validated under ISO 81060-2, ISO 81060-3:2022, or IEEE 1708-2025, and must **not** be used for diagnostic screening, acute hypertensive crisis detection, or clinical decision-making.
 
-Important: this repository does not include raw MIMIC-BP, MIMIC-III, or PhysioNet data. Users must download the dataset independently and comply with the corresponding data license and use agreement.
+> **Data Governance Notice:** Raw MIMIC-BP and VitalDB physiological waveforms, subject identifiers, and trained binary checkpoints are intentionally excluded. All published tables contain strictly anonymized, aggregate or de-identified benchmark metrics. Users must obtain raw datasets directly from the official PhysioNet/MIMIC-BP and VitalDB repositories under their respective data-use agreements.
+
+---
+
+## Architecture Overview
+
+UAQM-MedFuse integrates five modular components trained and evaluated under a strictly subject-disjoint, zero-leakage protocol (split SHA-256 `e84c165365ed98e5fc5a3c0f264b3884c55edadbb43f2c4022215544a4dbd400`):
+
+1. **QESF (Quality-Aware Encoding and Sparse Fusion):** Dual-stream multi-scale Res-SE + Transformer encoders ($N=3$, $h=8$, $d_{\mathrm{model}}=160$) paired with a 10-descriptor quality predictor and top-2 sparse mixture-of-experts router (PPG, ECG, Joint, and Cross experts).
+2. **URC (Uncertainty-Aware Regression and Credibility Aggregation):** Three heteroscedastic regression branches (PPG, ECG, Fused) combined via learned credibility weights into base BP $\hat{\mathbf{y}}_i^{(0)}$, decomposed aleatoric + epistemic uncertainty proxy $u_i$, and regression-induced stage posterior $\mathbf{p}_i^{\mathrm{reg}}$.
+3. **ADBF (Anchor-Guided Decision and Bounded Posterior Fusion):** Two frozen strict anchors feeding a 1,784-d feature bank and guided multi-task MLP; five audited posterior experts (`Reg-A`, `Reg-B`, `Guided-Cls`, `Ord`, `Meta-Clf`) fused via validation-selected convex weights, class-prior reweighting, and an uncertainty-bounded feedback gate ($\lambda_i \in [0, 0.15]$) supporting validation-frozen recall-optimized screening thresholds.
+4. **TBC (Tail-Bias Calibration and Residual Correction):** Three validation-fitted additive upper-tail pathways governed by an explicit validation degradation guard ($\Delta\mathrm{MAE}_{\mathrm{val}} \le +0.08$ mmHg; observed test cost $+0.029$ mmHg) and physiological clipping ($[60,230]/[30,140]$ mmHg).
+5. **POCR (Reference-BP Calibration, Subject Personalization, and Conformal Intervals):** Explicit separation of zero-label cohort reference-BP calibration ($k=0$), empirical-Bayes shrinkage affine personalization ($k \in \{1, 3, 5, 10\}$; slope $\in [0.80, 1.22]$), and strictly disjoint $5+5$ uncertainty-scaled conformal intervals with finite-sample order rank $\lceil(n_{\mathrm{cal}}+1)(1-\alpha)\rceil$.
+
+<p align="center">
+  <img src="figures/Fig_01_QESF.png" alt="Module 1: Quality-Aware Encoding and Sparse Fusion (QESF)" width="96%"/>
+</p>
+
+---
+
+## Audited Zero-Leakage Benchmark Results
+
+All neural encoders and guided heads are trained strictly on MIMIC-BP training subjects (**1,067 subjects**, 32,010 segments); all post-hoc fusion weights, tail gates, and clinical screening thresholds are fitted exclusively on MIMIC-BP validation subjects (**229 subjects**); held-out MIMIC-BP test subjects (**228 subjects**, 4,560 query segments) and external VitalDB surgical cases (**177 cases**, 17,650 query windows) are evaluated strictly frozen.
+
+### 1. MIMIC-BP Internal Held-Out Test Set (228 subjects, 4,560 query segments)
+
+| System | $k$ | SBP MAE | DBP MAE | Mean MAE | SBP Bias | SBP SD | Accuracy | Macro-F1 | Stage-2 Recall / AUPRC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Anchor A (raw, uncalibrated) | 0 | 21.11 | 10.78 | 15.95 | +18.04 | 17.82 | 0.142 | 0.145 | 0.000 / --- |
+| UAQM-MedFuse (cohort-cal) | 0 | 14.46 | 9.23 | 11.85 | +1.14 | 17.81 | 0.629 | 0.235 | 0.003 / 0.102 |
+| Support mean (model-free control) | 10 | 9.95 | 5.59 | 7.77 | -0.02 | 13.12 | 0.708 | 0.479 | 0.351 / --- |
+| **UAQM-MedFuse (complete)** | **10** | **9.64** | **5.65** | **7.65** | **+0.31** | **12.79** | **0.716** | **0.516** | **0.500 / 0.585** |
+
+- **Paired Subject-Cluster Bootstrap (2,000 replicates, $k=10$ vs. Support Mean):** SBP MAE gain **`+0.31 mmHg`** (95% CI `[+0.08, +0.55] mmHg`, Wilcoxon $p=0.0022$); DBP difference `-0.07 mmHg` (95% CI `[-0.25, +0.12] mmHg`, $p=0.221$).
+- **Dynamic BP Excursions ($|\Delta\mathrm{SBP}|$):** SBP MAE gains grow monotonically from **`+1.07 mmHg`** ($\ge 5$ mmHg, 61.0% directional agreement) to **`+1.52 mmHg`** ($\ge 10$), **`+1.88 mmHg`** ($\ge 15$), and **`+2.15 mmHg`** ($\ge 20$ mmHg, 66.7% directional agreement, $r=0.361$); labile quartile Q4 gain **`+0.92 mmHg`** (64.9% subjects improved).
+- **Stage-2 Screening Frontier (Validation-Frozen Cutoffs):** Argmax `50.0%` recall (`60.5%` PPV, `5.9%` alert) $\to$ Val-F2 `64.6%` (`42.1%` PPV, `11.0%` alert) $\to$ Val-R80 `81.1%` (`27.3%` PPV, `21.4%` alert) $\to$ Val-R85 `84.5%` (`22.5%` PPV, `27.0%` alert). Severe $\mathrm{SBP}\ge 160$ mmHg: direct `1/30` (`3.3%`), recall-tuned (`>=139.5` mmHg) `17/30` (`56.7%` at `7.7%` PPV); $\mathrm{SBP}\ge 180$ mmHg: `0/1`.
+- **Upper-Tail Bias Reduction (TBC):** High-SBP ($\ge 140$ mmHg) signed bias reduced from `-16.36` (support mean) and `-14.11` (without TBC) to **`-12.10 mmHg`**; $\ge 160$ mmHg bias reduced from `-36.73` to **`-30.36 mmHg`** at `+0.029 mmHg` overall MAE trade-off.
+- **25-Point Joint 2D Stress Grid ($5\times 5$ PPG Dropout $\times$ Gaussian Noise):** Mean BP MAE transitions smoothly from **`7.65 mmHg`** (clean) to **`9.17 mmHg`** (100% PPG dropout) and **`10.20 mmHg`** (100% PPG loss + $\sigma=0.40$ noise; ECG routing weight sustained at `0.603–0.620`).
+
+<p align="center">
+  <img src="figures/Fig_08_agreement_and_range_bias.png" alt="Regression Agreement, 3D Error Surface, and Range-Stratified Bias" width="92%"/>
+</p>
+
+<p align="center">
+  <img src="figures/Fig_11_robustness_and_quality_validation.png" alt="Joint 2D Sensor-Loss x Noise Robustness Surface and Quality Predictor Validation" width="92%"/>
+</p>
+
+### 2. Complete Frozen External Validation on VitalDB (177 surgical cases, 17,650 windows)
+
+| System | $k$ | SBP MAE | DBP MAE | Mean MAE | SBP Bias | Accuracy | Stage-2 AUPRC |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Anchor A (raw, frozen) | 0 | 20.56 | 10.08 | 15.32 | +14.36 | 0.156 | --- |
+| **UAQM-MedFuse (cohort-cal, frozen)** | **0** | **15.47** | **10.57** | **13.02** | **-2.54** | **0.690** | **0.165** |
+| UAQM-MedFuse (early-window pers.) | 10 | 20.73 | 10.92 | 15.83 | +8.68 | 0.540 | 0.167 |
+| Support mean (control) | 10 | 20.94 | 11.59 | 16.26 | +7.44 | 0.537 | --- |
+
+- **Perioperative Drift & Tracking:** Anesthesia-induced BP drift degrades early-window personalization ($k\ge 1$) for both UAQM-MedFuse and support mean relative to zero-label cohort calibration ($k=0$) and causes disjoint $5+5$ conformal under-coverage (`89.1%/79.6%` at `95%/90%` nominal targets vs. `96.4%/92.2%` on MIMIC-BP). Even under surgical drift, UAQM-MedFuse ($k=10$) tracks fluctuations significantly better than support mean (median within-case $r=0.307$ SBP, $0.327$ DBP; DBP paired cluster-bootstrap gain **`+0.67 mmHg`**, 95% CI `[+0.28, +1.05] mmHg`, $p=0.00011$; mean BP gain **`+0.44 mmHg`**, 95% CI `[+0.04, +0.81] mmHg`).
+
+---
 
 ## Repository Layout
 
 ```text
-SAQM-MedFuse/
-  README.md
-  LICENSE
-  CITATION.cff
-  requirements.txt
-  configs/
-    paths.example.ps1
-    paths.example.yaml
-  scripts/
-    run_v10_18_main.ps1
-    run_v10_18_comparison_experiments.ps1
-    run_v10_18_major_module_ablation_experiments.ps1
-  docs/
-    UPLOAD_GUIDE.md
-  results/
-    paper_summary/
-      main_version_summary.csv
-      comparison_summary.csv
-      major_module_ablation_summary.csv
-      major_module_targeted_ablation_table.csv
-      all_paper_runs_summary.csv
-      lite_train_ablation_summary.csv
-      fast_ablation_summary.csv
-      ...
-    manifests/
-      major_module_ablation_manifest.json
-      ...
-    figures/
-      selected paper figures
-  *.py
-    core model, training, comparison, ablation, and summary scripts
+UAQM-MedFuse/
+├── README.md                              # Overview, audited tables, and visual previews
+├── CITATION.cff                           # Software and manuscript citation metadata
+├── LICENSE                                # MIT License
+├── requirements.txt                       # Python dependencies
+├── configs/                               # Example environment and path templates
+├── src/                                   # Core model backbones, zero-leakage preprocessing & dataset utilities
+│   ├── aqm_bp_shared_v9.py                # Dual-stream QESF + SparseMoE + URC heteroscedastic regression backbone
+│   ├── aqm_bp_shared_v11_protocol.py      # Protocol metrics and stage utilities
+│   ├── bridge_guided_refinement.py        # ADBF dual-anchor feature bank and guided multi-task MLP
+│   ├── revision_runtime.py                # Synchronized cropping, normalized 10-descriptor quality features, SHA-256 split audit
+│   ├── external_common.py                 # VitalCaseDataset and external VitalDB evaluation helpers
+│   ├── run_synergy_ablation.py            # From-scratch 2x2 quality-routing x credibility backbone ablation factory
+│   ├── generate_mimic_bp_subject_splits.py# Strict 70/15/15 subject-disjoint split generator
+│   └── scan_mimic_bp_inventory.py         # MIMIC-BP dataset integrity and inventory scanner
+├── scripts/                               # Refactored zero-leakage evaluation, figure & audit suite
+│   ├── common_eval.py                     # Vectorized metrics, paired cluster bootstrap CIs, disjoint 5+5 conformal
+│   ├── run_r2_complete_pipeline.py        # End-to-end frozen 5-module MIMIC-BP & VitalDB evaluation
+│   ├── run_r2_diagnostics_and_ablation.py # Progressive/backbone ablations & 25-pt 2D GPU stress grid
+│   ├── generate_r2_figures.py             # Non-homogenous 2D + 3D figure generator (Figs. 6-13)
+│   ├── verify_r2_integrity.py             # Automated zero-leakage and result-integrity verification suite
+│   └── README_REPRODUCIBILITY.md          # Detailed zero-leakage reproduction instructions
+├── results/                               # Audited aggregate CSV/JSON summaries (no raw patient data)
+│   ├── r2_master_summary.json             # Provenance, split SHA-256, validation params, bootstrap CIs
+│   ├── mimic_bp/                          # Support budgets, per-class, screening thresholds, 5+5 conformal, tracking
+│   ├── vitaldb/                           # Complete frozen 5-module external transfer metrics (177 cases)
+│   └── diagnostics/                       # Ablations, BP-range bias, 25-pt 2D stress grid, uncertainty deciles
+├── figures/                               # All 13 publication-ready manuscript figures (Figs. 1-13)
+└── tikz/                                  # Reproducible native LaTeX/TikZ sources for Figs. 1-5 + assets/
 ```
 
-The `results/` directory contains aggregate, paper-level outputs only. It intentionally excludes raw waveforms, per-subject predictions, model checkpoints, and private local paths.
+---
 
-## 1. Model Explanation
+## Quick Start & Reproducibility
 
-The README keeps only the core equations needed to understand the model. The full manuscript contains the more detailed derivation and ablation definitions.
-
-### 1.1 Problem Setup
-
-For each subject-level waveform segment, the model receives synchronized PPG and ECG waveforms, with an optional numeric token when auxiliary channels are available. The target is joint SBP/DBP regression plus four-level BP risk stratification:
-
-```math
-\mathbf{x}_i = (\mathbf{x}^{\mathrm{ppg}}_i, \mathbf{x}^{\mathrm{ecg}}_i, \mathbf{x}^{\mathrm{num}}_i), \quad
-\mathbf{y}_i = [y^{\mathrm{SBP}}_i, y^{\mathrm{DBP}}_i], \quad
-c_i = f_{\mathrm{risk}}(\mathbf{y}_i).
-```
-
-The risk label $c_i$ corresponds to `Normal`, `Elevated`, `Stage 1`, or `Stage 2`. The experimental protocol is subject-disjoint: validation and test subjects are separated from training subjects, and held-out subjects are further split into support/query segments for few-shot personalization.
-
-### 1.2 High-Level Architecture
-
-SAQM-MedFuse combines five coupled methodological components:
-
-1. QESF: Quality-aware Encoding and Sparse Fusion
-2. URC: Uncertainty-aware Regression and Credibility Aggregation
-3. ADSF: Anchor-guided Decision and Safe Posterior Fusion
-4. STC: Safety-aware Tail Calibration and Residual Correction
-5. POCR: Personalization, Objective design, and Conformal Reliability
-
-The implementation is intentionally multi-stage. Earlier stages learn multimodal BP representations, while later stages select operating points, correct high-risk failure modes, calibrate subject-level predictions, and evaluate uncertainty reliability.
-
-### 1.3 QESF: Quality-Aware Encoding and Sparse Fusion
-
-For each modality $m \in \{\mathrm{ppg}, \mathrm{ecg}\}$, the model extracts a learned waveform representation $\mathbf{h}^{(m)}_i$ and a quality descriptor $\boldsymbol{\phi}^{(m)}_i$. The quality score and modality token are:
-
-```math
-q^{(m)}_i = \sigma(g^{(m)}_q(\boldsymbol{\phi}^{(m)}_i)), \quad
-\mathbf{t}^{(m)}_i = [\mathbf{h}^{(m)}_i \Vert q^{(m)}_i \Vert a^{(m)}_i].
-```
-
-Here, $a^{(m)}_i$ is the modality availability indicator. A cross-modal descriptor $\mathbf{c}_i$ summarizes representation difference, element-wise interaction, quality scores, and modality availability. The router then selects a sparse mixture of PPG, ECG, joint, and cross-modal experts:
-
-```math
-\boldsymbol{\alpha}_i = \mathrm{TopKSoftmax}(r([\mathbf{t}^{\mathrm{ppg}}_i \Vert \mathbf{t}^{\mathrm{ecg}}_i \Vert \mathbf{t}^{\mathrm{num}}_i \Vert \mathbf{c}_i])), \quad
-\mathbf{z}_i = \sum_{e=1}^{E}\alpha_{i,e}\mathbf{z}^{(e)}_i.
-```
-
-This design lets the model reduce reliance on corrupted or missing modalities rather than treating PPG and ECG as equally reliable for every sample.
-
-### 1.4 URC: Uncertainty-Aware Regression and Credibility Aggregation
-
-SAQM-MedFuse attaches regression branches to the PPG, ECG, and fused representations. Each branch predicts a BP mean and a log-variance vector:
-
-```math
-(\boldsymbol{\mu}^{(b)}_i,\mathbf{s}^{(b)}_i) = g^{(b)}_{\mathrm{reg}}(\mathbf{z}^{(b)}_i), \quad
-\mathbf{s}^{(b)}_i = \log \boldsymbol{\sigma}^{2,(b)}_i.
-```
-
-A credibility head estimates branch weights $w^{(b)}_i$ from branch features, quality, availability, and uncertainty cues. The initial BP estimate and uncertainty proxy are:
-
-```math
-\hat{\mathbf{y}}^{(0)}_i = \sum_b w^{(b)}_i\boldsymbol{\mu}^{(b)}_i, \quad
-u_i = \sum_b w^{(b)}_i\bar{\sigma}^{2,(b)}_i + \sum_b w^{(b)}_i\|\boldsymbol{\mu}^{(b)}_i-\hat{\mathbf{y}}^{(0)}_i\|_2^2/2.
-```
-
-The uncertainty proxy combines heteroscedastic branch variance and disagreement across branches. It is later reused for risk posterior estimation and safety-aware decision fusion.
-
-### 1.5 ADSF: Anchor-Guided Decision and Safe Posterior Fusion
-
-The decision layer uses complementary anchors rather than relying on a single posterior source. One anchor favors regression stability; the other favors class-boundary discrimination. A guided decision head is trained with classification, distillation, ordinal, and proxy-BP objectives:
-
-```math
-\mathcal{L}_{\mathrm{guide}} =
-\mathcal{L}_{\mathrm{focal}} + \lambda_{\mathrm{KD}}\mathcal{L}_{\mathrm{KD}} +
-\lambda_{\mathrm{ord}}\mathcal{L}_{\mathrm{ord}} + \lambda_{\mathrm{bp}}\mathcal{L}_{\mathrm{proxyBP}}.
-```
-
-The final classifier blends multiple posterior sources. When the decision posterior and the regression-induced posterior disagree in high-risk regions, a bounded safety gate pulls the final posterior toward the safer regression-derived evidence:
-
-```math
-\mathbf{p}^{\mathrm{safe}}_i = (1-\lambda_i)\tilde{\mathbf{p}}_i + \lambda_i\mathbf{p}^{\mathrm{reg}}_i.
-```
-
-Here, $\tilde{\mathbf{p}}_i$ is the selected decision posterior, $\mathbf{p}^{\mathrm{reg}}_i$ is the regression-induced posterior, and $\lambda_i$ is a bounded sample-wise safety weight.
-
-### 1.6 STC: Safety-Aware Tail Calibration and Residual Correction
-
-Cuffless BP models often shrink rare high-BP samples toward the population mean. SAQM-MedFuse therefore adds a safety-oriented correction stage for clinically undesirable upper-tail underestimation:
-
-```math
-\hat{\mathbf{y}}_i =
-\hat{\mathbf{y}}^{(0)}_i + \boldsymbol{\rho}_i \odot \boldsymbol{\delta}^{\mathrm{mono}}_i + \boldsymbol{\delta}^{\mathrm{tail}}_i.
-```
-
-The monotone term $\boldsymbol{\delta}^{\mathrm{mono}}_i$ is controlled by high-risk evidence, while $\boldsymbol{\delta}^{\mathrm{tail}}_i$ uses upper-quantile proposals and a safety margin:
-
-```math
-\boldsymbol{\delta}^{\mathrm{tail}}_i =
-\boldsymbol{\kappa}_i \odot \mathrm{ReLU}(\mathbf{q}^{\tau}_i - \hat{\mathbf{y}}^{(0)}_i - \mathbf{m}).
-```
-
-The operating point is selected on validation data under bounded-deterioration constraints, so upper-tail protection should not create unacceptable global MAE or conformal-coverage drift.
-
-### 1.7 POCR: Personalization and Conformal Reliability
-
-For each held-out subject, support segments estimate a subject-adaptive affine calibration:
-
-```math
-\tilde{\mathbf{y}}_i = \mathbf{s}_{u(i)} \odot \hat{\mathbf{y}}_i + \mathbf{b}_{u(i)}.
-```
-
-The scale and bias parameters are shrunk toward global priors when the subject support set is small. The training objective combines regression, uncertainty, auxiliary classification, router/credibility regularization, and tail-safety terms:
-
-```math
-\mathcal{L} = \mathcal{L}_{\mathrm{reg}} + \lambda_{\mathrm{NLL}}\mathcal{L}_{\mathrm{NLL}} + \lambda_{\mathrm{aux}}\mathcal{L}_{\mathrm{aux}} + \lambda_{\mathrm{router}}\mathcal{L}_{\mathrm{router}} + \lambda_{\mathrm{cred}}\mathcal{L}_{\mathrm{cred}} + \lambda_{\mathrm{tail}}\mathcal{L}_{\mathrm{tail}}.
-```
-
-Split conformal prediction is used to report interval reliability for SBP and DBP:
-
-```math
-\mathcal{I}^{(d)}_i = [\tilde{y}^{(d)}_i - q^{(d)}_{1-\alpha},\ \tilde{y}^{(d)}_i + q^{(d)}_{1-\alpha}].
-```
-
-Together, personalization and conformal reliability convert the global multimodal estimator into a subject-adaptive, uncertainty-aware decision-support pipeline.
-
-## 2. Dataset Explanation
-
-### 2.1 Dataset Used
-
-The experiments use MIMIC-BP, a curated dataset for cuffless blood pressure estimation. The MIMIC-BP paper describes a derivative dataset with 380 hours of signals, including ABP, PPG, and ECG, from 1,524 anonymized subjects. Each subject has 30 waveform segments of 30 seconds.
-
-Primary dataset citation:
-
-```text
-Sanches, I., Gomes, V.V., Caetano, C. et al.
-MIMIC-BP: A curated dataset for blood pressure estimation.
-Scientific Data 11, 1233 (2024).
-https://doi.org/10.1038/s41597-024-04041-1
-```
-
-Dataset DOI:
-
-```text
-Samsung R&D Institute Brazil, SRBR et al. MIMIC-BP dataset.
-https://doi.org/10.7910/DVN/DBM1NF
-```
-
-The MIMIC-BP article states that the dataset includes files such as `{abp,ppg,ecg,resp}.zip`, `labels.zip`, reading utilities, and subject split files. This code primarily requires PPG, ECG, and SBP/DBP labels; ABP is used by the dataset authors to derive the BP labels and can be retained locally for auditing.
-
-### 2.2 Data License and Redistribution
-
-Do not upload your local raw data directory, for example `<YOUR_LOCAL_MIMIC_BP_ROOT>`.
-
-Do not upload extracted PPG/ECG/ABP/RESP arrays, labels, subject-level split files, per-subject predictions, or model checkpoints derived from restricted clinical data unless you have confirmed that redistribution is permitted under the relevant data license.
-
-PhysioNet credentialed data rules prohibit sharing access to restricted data with third parties, and MIMIC-derived datasets or models should be handled under the same sensitivity assumptions as the source data. See:
-
-- PhysioNet Credentialed Health Data License: https://physionet.org/content/mimiciv/view-license/3.1/
-- MIMIC-IV derived dataset/model guidance: https://physionet.org/content/mimiciv/2.2/
-
-### 2.3 Expected Local Data Structure
-
-After downloading and extracting the MIMIC-BP files, arrange them locally as:
-
-```text
-<YOUR_LOCAL_MIMIC_BP_ROOT>/
-  ppg/
-    <subject_id>_ppg.npy
-    or <subject_id>.npy
-  ecg/
-    <subject_id>_ecg.npy
-    or <subject_id>.npy
-  labels/
-    <subject_id>_labels.npy
-    or <subject_id>_label.npy
-    or <subject_id>.npy
-  splits/                 # optional
-    train_subjects.txt
-    val_subjects.txt
-    calib_subjects.txt
-    test_subjects.txt
-```
-
-The loader accepts common MIMIC-BP NPY layouts. Each subject should have readable PPG, ECG, and label files. Labels should contain SBP and DBP pairs.
-
-## 3. Installation
-
-### 3.1 Clone
-
-```powershell
-git clone https://github.com/yazyeah/SAQM-MedFuse.git
-cd SAQM-MedFuse
-```
-
-### 3.2 Create Environment
-
-Python 3.10 or 3.11 is recommended.
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
+```bash
+# 1. Install dependencies
 pip install -r requirements.txt
+
+# 2. Verify all published audited CSV/JSON summaries & zero-leakage flags
+python scripts/verify_r2_integrity.py
+
+# 3. Configure local dataset paths (see configs/paths.example.ps1 or paths.example.yaml)
+export UAQM_MIMIC_BP_ROOT="/path/to/MIMIC-BP"
+export UAQM_VITALDB_ROOT="/path/to/vitaldb_prepared"
+export UAQM_OUTPUT_ROOT="./outputs"
+
+# 4. Run full zero-leakage 5-module evaluation on MIMIC-BP and external VitalDB
+python scripts/run_r2_complete_pipeline.py
+
+# 5. Run strict ablations, stress diagnostics, and 25-point 2D GPU stress grid
+python scripts/run_r2_diagnostics_and_ablation.py
+python scripts/run_r2_diagnostics_and_ablation.py --only-joint-grid
+
+# 6. Regenerate all 2D + 3D experimental figures (Figs. 6-13)
+python scripts/generate_r2_figures.py
 ```
 
-Install a PyTorch build matching your CUDA version if the default command does not install GPU-enabled PyTorch. Verify GPU availability:
+---
 
-```powershell
-python -c "import torch; print(torch.__version__); print(torch.cuda.is_available())"
-```
+## Citation
 
-### 3.3 Configure Local Paths
-
-Copy the example path file:
-
-```powershell
-Copy-Item .\configs\paths.example.ps1 .\configs\paths.local.ps1
-```
-
-Edit `configs/paths.local.ps1`:
-
-```powershell
-$env:AQM_MIMIC_BP_ROOT = "<YOUR_LOCAL_MIMIC_BP_ROOT>"
-$env:AQM_OUTPUT_ROOT = ""
-$env:AQM_DEVICE = "cuda"
-```
-
-Then load it:
-
-```powershell
-. .\configs\paths.local.ps1
-```
-
-`configs/paths.local.ps1` is ignored by Git and should not be committed.
-
-## 4. Reproduce Experiments
-
-### 4.1 Main SAQM-MedFuse Result
-
-```powershell
-.\scripts\run_v10_18_main.ps1 `
-  -Python .\.venv\Scripts\python.exe `
-  -DataRoot $env:AQM_MIMIC_BP_ROOT `
-  -Device cuda
-```
-
-Main output directory:
-
-```text
-outputs/mimic_bp_reg_v10_18_subjectdisjoint_baselineguard_crisisrepair_proto/
-```
-
-Main summary:
-
-```text
-outputs/v10_18_paper_summary/main_version_summary.csv
-```
-
-### 4.2 Representative Comparison Baselines
-
-Run the main protocol first because the baselines reuse the same subject-disjoint split and calibration setting.
-
-```powershell
-.\scripts\run_v10_18_comparison_experiments.ps1 `
-  -Python .\.venv\Scripts\python.exe `
-  -DataRoot $env:AQM_MIMIC_BP_ROOT `
-  -Device cuda `
-  -Epochs 64 `
-  -Patience 12
-```
-
-Default baselines:
-
-- ANN-LSTM with ECG and PPG
-- PPG BiLSTM with attention
-- BP-Net CNN
-- MLP-BP Mixer
-
-Heavy optional baselines:
-
-```powershell
-.\scripts\run_v10_18_comparison_experiments.ps1 `
-  -Python .\.venv\Scripts\python.exe `
-  -DataRoot $env:AQM_MIMIC_BP_ROOT `
-  -IncludeHeavy
-```
-
-Comparison summary:
-
-```text
-outputs/v10_18_paper_summary/comparison_summary.csv
-```
-
-### 4.3 Major-Module Ablation Suite
-
-The paper-facing ablation suite removes the major conceptual modules:
-
-- no quality/sparse fusion
-- no uncertainty/credibility aggregation
-- no anchor decision refinement
-- no tail safety calibration
-- no personalized conformal layer
-
-Recommended practical command:
-
-```powershell
-.\scripts\run_v10_18_major_module_ablation_experiments.ps1 `
-  -Python .\.venv\Scripts\python.exe `
-  -DataRoot $env:AQM_MIMIC_BP_ROOT `
-  -RunTag paperfix `
-  -HeadEpochs 24 `
-  -HeadPatience 6 `
-  -HeadMinEpochs 8
-```
-
-This setting is designed to be reproducible within a realistic runtime. It reuses the full reference guided head for downstream-only ablations, while retraining the head for the quality/sparse-fusion proxy. Use the following only if you explicitly want fully independent variant heads:
-
-```powershell
-.\scripts\run_v10_18_major_module_ablation_experiments.ps1 `
-  -Python .\.venv\Scripts\python.exe `
-  -DataRoot $env:AQM_MIMIC_BP_ROOT `
-  -RunTag independent_heads `
-  -ForceTrainEachVariant
-```
-
-Run a single ablation variant:
-
-```powershell
-.\scripts\run_v10_18_major_module_ablation_experiments.ps1 `
-  -Python .\.venv\Scripts\python.exe `
-  -DataRoot $env:AQM_MIMIC_BP_ROOT `
-  -Variant no_tail_safety_calibration `
-  -RunTag paperfix
-```
-
-Ablation summary:
-
-```text
-outputs/v10_18_paper_summary/major_module_ablation_summary.csv
-```
-
-### 4.4 Refresh Paper Tables
-
-```powershell
-python -B .\summarize_v10_18_paper_runs.py
-```
-
-Combined paper summary:
-
-```text
-outputs/v10_18_paper_summary/all_paper_runs_summary.csv
-```
-
-Before adding a combined summary to GitHub, confirm that every row in the
-corresponding experiment table is complete:
-
-```powershell
-.\scripts\check_experiment_completion.ps1 -SummaryDir .\results\paper_summary
-```
-
-## 5. Included Results
-
-This repository includes aggregate results under:
-
-```text
-results/paper_summary/
-results/manifests/
-results/figures/
-```
-
-These files are intended for paper-level auditing and quick comparison. They are not a substitute for rerunning the experiments on the local dataset.
-
-The included result files should be safe to publish because they are aggregate CSV/JSON summaries and selected figures. They should not contain raw waveforms, subject-level private files, model checkpoints, or per-sample prediction tables.
-
-The current release package includes the completed major-module `paperfix`
-ablation summaries. For manuscript reporting, use
-`major_module_targeted_ablation_table.csv` as the compact module-specific table
-and `major_module_ablation_summary.csv` as the full audit table.
-
-## 6. Runtime Notes
-
-The full main protocol and exhaustive search variants can be time-consuming. For practical reproduction:
-
-- run the main v10.18 script first
-- run comparison baselines after the main split exists
-- run the major-module ablation suite with `-RunTag paperfix`
-- avoid `-ForceTrainEachVariant` unless runtime is not a constraint
-- use `-Variant <name>` to resume or debug one ablation at a time
-
-Generated results are written to `outputs/`, which is ignored by Git.
-
-## 9. Citation
-
-If you use this repository, please cite the associated SAQM-MedFuse paper and the dataset:
-
-```bibtex
-@article{zhou2026saqmmedfuse,
-  title   = {SAQM-MedFuse: Safety-aware Quality-driven Multimodal Fusion for Cuffless Blood Pressure Estimation and Risk Stratification},
-  author  = {Zhou, Yuang and Li, Aoxuan and Qin, Junyuan},
-  year    = {2026},
-  journal = {Preprint}
-}
-```
-
-```bibtex
-@article{sanches2024mimicbp,
-  title   = {MIMIC-BP: A curated dataset for blood pressure estimation},
-  author  = {Sanches, Ivandro and Gomes, Victor V. and Caetano, Carlos and others},
-  journal = {Scientific Data},
-  volume  = {11},
-  pages   = {1233},
-  year    = {2024},
-  doi     = {10.1038/s41597-024-04041-1}
-}
-```
-
-```bibtex
-@dataset{mimicbp_dataset_2023,
-  title     = {MIMIC-BP dataset},
-  author    = {{Samsung R&D Institute Brazil, SRBR} and others},
-  year      = {2023},
-  publisher = {Harvard Dataverse},
-  doi       = {10.7910/DVN/DBM1NF}
-}
-```
-
-## 10. Disclaimer
-
-SAQM-MedFuse is provided for research reproducibility. It is not a medical device and must not be used as a stand-alone screening, diagnosis, or treatment system.
+If you use this codebase or audited zero-leakage benchmark protocol, please cite our manuscript (`CITATION.cff`) alongside the official MIMIC-BP (Sanches et al., *Scientific Data* 2024) and VitalDB (Lee et al., *Scientific Data* 2022) datasets.

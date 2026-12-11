@@ -1,0 +1,182 @@
+\documentclass[tikz,border=5pt]{standalone}
+\input{uaqm_tikz_style.tex}
+
+\begin{document}
+\inituaqmbadges
+\begin{tikzpicture}
+
+% =========================================================================
+% PANEL (a): Multimodal Inputs & Quality Descriptors  (x in [-3.1, 3.0])
+% =========================================================================
+\node[vpanel] (hdrA) at (-0.05, 9.55) {(a) Multimodal Inputs \& Quality};
+
+\node[vplotbox, inner sep=1.8pt] (monIcon) at (-2.30, 8.28) {%
+  \includegraphics[width=1.28cm]{assets/icon_physio_monitor.png}%
+};
+\node[vslate, minimum width=3.15cm, font=\rmfamily\footnotesize] (sigSpec) at (1.18, 8.28) {%
+  \textbf{Synchronized 10\,s Windows} \\
+  \textit{PPG (0.5--8\,Hz), ECG (0.5--35\,Hz)} \\
+  \textit{$f_s\!=\!125$\,Hz, $T\!=\!1250$, $z$-norm}%
+};
+
+% Embedded real MIMIC-BP PPG+ECG waveform plot
+\node[vplotbox, inner sep=2.5pt] (wavePlot) at (-0.05, 5.20) {%
+  \includegraphics[width=5.25cm,height=2.75cm,keepaspectratio]{assets/mini_ppg_ecg_waveforms.pdf}%
+};
+\node[vsub, below=2pt of wavePlot] (waveCap) {\textit{Audited MIMIC-BP test waveform pair (PPG + ECG)}};
+
+% Bottom split: Multi-Scale Stem & Quality Predictor
+\node[vblue, minimum width=2.60cm, font=\rmfamily\footnotesize] (stem) at (-1.52, 1.35) {%
+  \textbf{Multi-Scale Stem} \\
+  \textit{Res-SE $k\!=\!5,9,15$} \\
+  \textit{stride $2\!\times\!2$, $64$\,ch}%
+};
+\node[vcream, minimum width=2.70cm, font=\rmfamily\footnotesize] (qpred) at (1.50, 1.35) {%
+  \textbf{Quality Predictor} \\
+  \textit{$10$ descriptors $\boldsymbol{\phi}_i^{(m)}$} \\
+  \textit{$10\!\to\!32\!\to\!1 \Rightarrow q_i^{(m)}$}%
+};
+\drawstack{stem}{palBlue}{2}{2.2}{1.8}
+\drawstack{qpred}{palCream}{2}{2.2}{1.8}
+
+\draw[varrow] (monIcon.east) -- (sigSpec.west);
+\draw[varrow] ($(monIcon.south)!0.5!(sigSpec.south)$) -- (wavePlot.north);
+\draw[varrow] (waveCap.south) -- ++(0,-0.45) -| (stem.north);
+\draw[varrow] (waveCap.south) -- ++(0,-0.45) -| (qpred.north);
+
+% =========================================================================
+% PANEL (b): Dual-Stream CNN-Transformer Encoders (x in [4.0, 10.1])
+% =========================================================================
+\node[vpanel] (hdrB) at (6.72, 9.55) {(b) Dual-Stream Encoders};
+
+\node[vrose, minimum width=4.15cm, font=\rmfamily\small] (patch) at (6.52, 0.85) {%
+  \textbf{Patch Embedding Conv1D} \\
+  \textit{$64\!\to\!160$, $k\!=\!25$, $s\!=\!16$ ($\le\!96$ tokens)}%
+};
+\drawstack{patch}{palRose}{2}{2.3}{1.9}
+
+\node[vop] (posAdd) at (6.52, 2.22) {$+$};
+\node[velabel, anchor=east] (posLbl) at (5.48, 2.22) {Pos. Enc.};
+
+% Vaswani N=3 Transformer Encoder Stack (h=8 brace & label 100% INSIDE encBox!)
+\node[vpeach, minimum width=3.45cm, font=\rmfamily\small] (mha) at (6.52, 3.60) {%
+  \textbf{Multi-Head Attention} \\
+  \textit{$h\!=\!8$ heads, $d_{\mathrm{model}}\!=\!160$}%
+};
+\drawstack{mha}{palPeach}{3}{2.7}{2.2}
+
+\node[vcream, minimum width=3.45cm, minimum height=17pt, font=\rmfamily\small] (an1) at (6.52, 4.92) {%
+  \textbf{Add \& Norm}%
+};
+\node[vblue, minimum width=3.45cm, font=\rmfamily\small] (ffn) at (6.52, 6.12) {%
+  \textbf{Feed-Forward (GELU)} \\
+  \textit{$160\!\to\!640\!\to\!160$}%
+};
+\node[vcream, minimum width=3.45cm, minimum height=17pt, font=\rmfamily\small] (an2) at (6.52, 7.34) {%
+  \textbf{Add \& Norm}%
+};
+
+% Curly brace & h=8 node created BEFORE encBox so encBox cleanly encloses h=8!
+\draw[decorate, decoration={brace, amplitude=3.5pt}, line width=0.8pt, draw=inkDark]
+  ($(mha.north east)+(0.28,0.16)$) -- ($(mha.south east)+(0.28,-0.02)$)
+  node[midway, right=2.5pt, font=\rmfamily\itshape\scriptsize] (h8lbl) {$h\!=\!8$};
+
+% Residual anchor marker on left so encBox encloses both residual loops AND h=8 cleanly
+\coordinate (resLeft) at ($(mha.west)+(-0.46,0)$);
+\begin{scope}[on background layer]
+  \node[vframe, fit=(mha)(an1)(ffn)(an2)(h8lbl)(resLeft), inner xsep=7pt, inner ysep=10pt] (encBox) {};
+\end{scope}
+\node[font=\rmfamily\bfseries\small, text=inkDark, anchor=west] at ($(encBox.east)+(0.08,0)$) {$N\!=\!3$};
+
+% Top Attentive Pooling + Skip aligned at EXACT y=8.50 with Panel (c) Modality Tokens!
+\node[vlav, minimum width=4.15cm, font=\rmfamily\small] (apool) at (6.52, 8.50) {%
+  \textbf{Attentive Pool + Skip} \textit{$\Rightarrow \mathbf{h}_i^{(m)}\!\in\!\mathbb{R}^{160}$}%
+};
+\drawstack{apool}{palLav}{2}{2.3}{1.9}
+
+% Arrows in Panel (b)
+\draw[varrow] (patch.north) -- (posAdd.south);
+\draw[vthin] (posLbl.east) -- (posAdd.west);
+\draw[varrow] (posAdd.north) -- (mha.south);
+\draw[varrow] (mha.north) -- (an1.south);
+\draw[varrow] (an1.north) -- (ffn.south);
+\draw[varrow] (ffn.north) -- (an2.south);
+\draw[varrow] (an2.north) -- (apool.south);
+% Vaswani Fig. 1 residual skip loops cleanly inside encBox
+\draw[varrow] ($(posAdd.north)+(0,0.28)$) -| ($(mha.west)+(-0.36,0)$) |- (an1.west);
+\draw[varrow] ($(an1.north)+(0,0.22)$) -| ($(ffn.west)+(-0.36,0)$) |- (an2.west);
+
+% =========================================================================
+% PANEL (c): Quality-Conditioned Sparse MoE Fusion (Symmetric Weighted Fusion!)
+% =========================================================================
+\node[vpanel] (hdrC) at (14.85, 9.55) {(c) Quality-Conditioned Sparse MoE};
+
+% Row 1 at EXACT y=8.50 -> 100% DEAD-STRAIGHT horizontal arrow from apool.east!
+\node[vslate, minimum width=3.15cm, font=\rmfamily\small] (tok) at (12.80, 8.50) {%
+  \textbf{Modality Tokens} \\
+  \textit{$\mathbf{t}_i^{(m)}\!=\![\mathbf{h}_i^{(m)}, q_i^{(m)}, a_i^{(m)}]$}%
+};
+\node[vlav, minimum width=3.15cm, font=\rmfamily\small] (cross) at (16.90, 8.50) {%
+  \textbf{Cross-Modal} \\
+  \textit{$\mathbf{c}_i\!=\![|\mathbf{t}_p\!-\!\mathbf{t}_e|,\; \mathbf{t}_p\!\odot\!\mathbf{t}_e]$}%
+};
+
+% Row 2 at y=6.25 -> wide routing lanes
+\node[vpeach, vdashed, minimum width=3.15cm, font=\rmfamily\small] (router) at (12.80, 6.25) {%
+  \textbf{Sparse Router} \\
+  \textit{$810\!\to\!128\!\to\!4$, Top-$2$} \\
+  \textit{blend $0.044 \Rightarrow \boldsymbol{\alpha}_i$}%
+};
+\node[vmint, minimum width=3.15cm, font=\rmfamily\small] (experts) at (16.90, 6.25) {%
+  \textbf{4 Modality Experts} \\
+  \textit{PPG $|$ ECG $|$ Joint $|$ Cross} \\
+  \textit{output $\in \mathbb{R}^{192}$}%
+};
+\drawstack{experts}{palMint}{3}{2.8}{2.2}
+\draw[decorate, decoration={brace, amplitude=3.5pt}, line width=0.8pt, draw=inkDark]
+  ($(experts.north east)+(0.30,0.16)$) -- ($(experts.south east)+(0.30,-0.02)$)
+  node[midway, right=2.5pt, font=\rmfamily\itshape\scriptsize] {$4\times$};
+
+% Row 3: Perfectly symmetric centered (+) touched directly on west & east rims!
+\node[vop] (fuseOp) at (14.85, 4.72) {$+$};
+\node[vblue, minimum width=4.60cm, font=\rmfamily\small] (zout) at (14.85, 3.60) {%
+  \textbf{Fused Representation $\mathbf{z}_i\!\in\!\mathbb{R}^{192}$} \\
+  \textit{forwarded to Module 2 (URC)}%
+};
+
+% Embedded real MIMIC-BP routing heatmap cleanly centered BELOW zout
+\node[vplotbox, inner sep=2.5pt] (routerPlot) at (14.85, 1.38) {%
+  \includegraphics[width=5.35cm,height=2.55cm,keepaspectratio]{assets/mini_qesf_router.pdf}%
+};
+\node[vsub, below=2pt of routerPlot] (routerCap) {\textit{Audited MIMIC-BP test routing allocation by BP stage}};
+
+% Straight & symmetric arrows in Panel (c)
+\draw[varrow] (apool.east) -- (tok.west);
+\draw[varrow] (tok.east) -- (cross.west);
+\draw[varrow] (tok.south) -- (router.north);
+\draw[varrow] (cross.south) -- (experts.north);
+\draw[varrow] ($(tok.south)+(0.35,0)$) |- (15.90, 7.60) -- ($(experts.north)+(-1.00,0)$);
+\draw[varrow] ($(cross.south)+(-0.35,0)$) |- (13.80, 7.28) -- ($(router.north)+(1.00,0)$);
+% Symmetric 90-degree entries touching EXACT west & east rims of (+) weighted fusion!
+\draw[varrow] (router.south) |- node[velabel, pos=0.72, above=2pt] {$\alpha_{i,e}$} (fuseOp.west);
+\draw[varrow] (experts.south) |- node[velabel, pos=0.72, above=2pt] {$\mathbf{z}_i^{(e)}$} (fuseOp.east);
+\draw[varrow] (fuseOp.south) -- (zout.north);
+
+% =========================================================================
+% Bottom Buses (NO vertical dashed dividers anywhere!)
+% =========================================================================
+\draw[varrow] (stem.south) -- (stem.south |- 0,-0.22) -| (patch.south);
+\draw[vsolidred] (qpred.south) -- (qpred.south |- 0,-0.78) -- (10.80, -0.78) |- (router.west);
+\node[vredlabel, anchor=north] at (6.15, -0.84) {quality scores $q_i^{(m)}$ \& availability indicator $a_i^{(m)}$};
+
+% Minimal Bottom Legend
+\node[vleg] at (7.95, -1.62) {%
+  \legStack\;\,Parallel 3D stack (streams / heads / experts)
+  \qquad
+  \legPlus\;\,Residual / weighted fusion
+  \qquad
+  \legRedArr\;\,Quality-conditioned routing signal
+};
+
+\end{tikzpicture}
+\end{document}

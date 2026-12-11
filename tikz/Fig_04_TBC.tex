@@ -1,0 +1,107 @@
+\documentclass[tikz,border=5pt]{standalone}
+\input{uaqm_tikz_style.tex}
+
+\begin{document}
+\inituaqmbadges
+\begin{tikzpicture}
+
+% =========================================================================
+% PANEL (a): Additive Tail-Bias Residual Correction (100% ZERO-CROSSING!)
+% =========================================================================
+\node[vpanel] (hdrA) at (3.65, 8.20) {(a) Additive Tail-Bias Residual Correction};
+
+% Left inputs
+\node[vblue, minimum width=3.40cm, font=\rmfamily\small] (baseIn) at (-1.45, 5.85) {%
+  \textbf{Calibrated Base BP} \\
+  \textit{$\hat{\mathbf{y}}_i^{\mathrm{base}}$ (Modules 2, 5)}%
+};
+\node[vmint, minimum width=3.40cm, font=\rmfamily\small] (postIn) at (-1.45, 3.60) {%
+  \textbf{Upper-Stage Posterior} \\
+  \textit{$s_i^{\mathrm{hi}}\!=\!p_{i,3}^{\mathrm{fused}}\!+\!0.35\,p_{i,2}^{\mathrm{fused}}$}%
+};
+\node[vslate, minimum width=3.40cm, font=\rmfamily\small] (ctxIn) at (-1.45, 1.35) {%
+  \textbf{Upper-Quantile Signal} \\
+  \textit{$\mathbf{q}_i^{\tau}$ (branch upper bound), $u_i$}%
+};
+
+% Clean vertical Shared Context Bus (ELIMINATES ALL 3-way wire crossings!)
+\node[vslate, minimum width=0.62cm, minimum height=5.55cm, inner sep=2pt] (inBus) at (1.28, 3.60) {%
+  \rotatebox{90}{\rmfamily\footnotesize\textbf{Shared Context Bus}}%
+};
+
+% 3 parallel additive correction pathways (clearly listing exact consumed inputs)
+\node[vpeach, vdashed, minimum width=4.35cm, font=\rmfamily\small] (metaRes) at (4.80, 5.85) {%
+  \textbf{1. Gated Meta-Residual} \badgeVal \\
+  \textit{$\rho_i\,\Delta\mathbf{y}_i^{\mathrm{meta}}$ ($\rho\!=\!0$ selected on val)}%
+};
+\node[vcream, vdashed, minimum width=4.35cm, font=\rmfamily\small] (monoShift) at (4.80, 3.60) {%
+  \textbf{2. Monotone Range Shift} \badgeVal \\
+  \textit{$\boldsymbol{\delta}_i^{\mathrm{mono}}(s_i^{\mathrm{hi}})$,\; $\eta\!=\!(8,0)$}%
+};
+\node[vrose, vdashed, minimum width=4.35cm, font=\rmfamily\small] (tailDebias) at (4.80, 1.35) {%
+  \textbf{3. Upper-Tail Debias} \badgeVal \\
+  \textit{$\boldsymbol{\kappa}\!\odot\!\mathrm{ReLU}(\mathbf{q}_i^{\tau}\!-\!\hat{\mathbf{y}}_i^{\mathrm{base}}\!-\!\mathbf{m})$}%
+};
+
+\begin{scope}[on background layer]
+  \node[vframe, fit=(metaRes)(monoShift)(tailDebias), inner xsep=10pt, inner ysep=10pt] (resBox) {};
+\end{scope}
+
+% Circular sum & final BP output
+\node[vop] (sumOp) at (9.65, 3.60) {$+$};
+\node[vblue, minimum width=3.25cm, font=\rmfamily\small] (yFinal) at (9.65, 1.35) {%
+  \textbf{Final BP Output $\hat{\mathbf{y}}_i^{\mathrm{final}}$} \\
+  \textit{clip $[60,230]/[30,140]$}%
+};
+
+% 6 DEAD-STRAIGHT, 100% ZERO-CROSSING horizontal arrows via Shared Context Bus!
+\draw[varrow] (baseIn.east) -- (baseIn.east -| inBus.west);
+\draw[varrow] (postIn.east) -- (postIn.east -| inBus.west);
+\draw[varrow] (ctxIn.east) -- (ctxIn.east -| inBus.west);
+
+\draw[varrow] (metaRes.west -| inBus.east) -- (metaRes.west);
+\draw[varrow] (monoShift.west -| inBus.east) -- (monoShift.west);
+\draw[varrow] (tailDebias.west -| inBus.east) -- (tailDebias.west);
+
+% Identity skip of base_bp cleanly around top into sumOp (+)
+\draw[varrow] (baseIn.north) -- ++(0,0.58) -| node[velabel, pos=0.14, above=2pt] {identity skip $\hat{\mathbf{y}}_i^{\mathrm{base}}$} (sumOp.north);
+
+% Three pathways -> (+) sumOp -> Final BP Output
+\draw[varrow] (metaRes.east) -- ++(0.90,0) |- ($(sumOp.west)+(0,0.18)$);
+\draw[varrow] (monoShift.east) -- (sumOp.west);
+\draw[varrow] (tailDebias.east) -- ++(0.90,0) |- ($(sumOp.west)+(0,-0.18)$);
+\draw[varrow] (sumOp.south) -- node[velabel, right=3pt] {$\hat{\mathbf{y}}_i^{\mathrm{base}}+\Delta\hat{\mathbf{y}}_i$} (yFinal.north);
+
+% =========================================================================
+% PANEL (b): Validation-Constrained Selection & Range-Bias Audit (NO divider!)
+% =========================================================================
+\node[vpanel] (hdrB) at (15.85, 8.20) {(b) Validation Guard \& Range-Bias Audit};
+
+\node[vmint, vdashed, minimum width=5.65cm, font=\rmfamily\footnotesize] (valGuard) at (15.85, 5.85) {%
+  \textbf{\small Validation-Constrained Selection Gate} \badgeVal \\
+  \textit{Accept $(\rho, \boldsymbol{\eta}_{\mathrm{mono}}, \boldsymbol{\kappa})$ on MIMIC-BP val iff:} \\
+  \textit{$\Delta\mathrm{MAE}_{\mathrm{val}}\!\le\!+0.08$\,mmHg ($+0.029$ test) \textbf{\&} High-SBP bias $\downarrow$}%
+};
+
+% Embedded real MIMIC-BP range-bias dumbbell shift chart
+\node[vplotbox, inner sep=2.5pt] (biasPlot) at (15.85, 2.30) {%
+  \includegraphics[width=5.80cm,height=3.05cm,keepaspectratio]{assets/mini_tbc_range_bias.pdf}%
+};
+\node[vsub, below=2pt of biasPlot] {\textit{MIMIC-BP test bias: $\ge\!140$ ($-14.1\!\to\!-12.1$), $\ge\!160$ ($-36.7\!\to\!-30.4$)\,mmHg}};
+
+% Clean orthogonal connection yFinal -> valGuard & top guard feedback
+\draw[varrow] (yFinal.east) -- (12.00, 1.35) |- (valGuard.west);
+\draw[vfeedback] (valGuard.north) -- ++(0,0.82) -| node[vredlabel, pos=0.25, above=2pt] {reject / shrink step if validation MAE exceeds guard} (resBox.north);
+\draw[vthin, dashed] (valGuard.south) -- (biasPlot.north);
+
+% Minimal legend
+\node[vleg] at (7.30, -0.25) {%
+  \badgeVal\;\,Tuned strictly on MIMIC-BP validation set (frozen on test \& VitalDB)
+  \qquad
+  \legPlus\;\,Bounded residual addition
+  \qquad
+  \legRedDash\;\,Validation MAE guard feedback
+};
+
+\end{tikzpicture}
+\end{document}

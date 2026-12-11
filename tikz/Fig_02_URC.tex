@@ -1,0 +1,128 @@
+\documentclass[tikz,border=5pt]{standalone}
+\input{uaqm_tikz_style.tex}
+
+\begin{document}
+\inituaqmbadges
+\begin{tikzpicture}
+
+% =========================================================================
+% PANEL (a): Multi-Branch Heteroscedastic Regression (NO vertical dividers!)
+% =========================================================================
+\node[vpanel] (hdrA) at (0.05, 8.60) {(a) Heteroscedastic Branches};
+
+\node[vblue, minimum width=4.00cm, font=\rmfamily\small] (qesfIn) at (0.05, 7.38) {%
+  \textbf{Module 1 Embeddings} \\
+  \textit{Fused $\mathbf{z}_i\!\in\!\mathbb{R}^{192}$;\; $\mathbf{h}_i^{(\mathrm{ppg})}, \mathbf{h}_i^{(\mathrm{ecg})}$}%
+};
+
+\node[vpeach, minimum width=4.00cm, font=\rmfamily\small] (regHeads) at (0.05, 5.25) {%
+  \textbf{Heteroscedastic Regressors} \\
+  \textit{MLP $192\!\to\!128\!\to\!64$} \\
+  \textit{3 branches: PPG $|$ ECG $|$ Fused}%
+};
+\drawstack{regHeads}{palPeach}{3}{2.8}{2.3}
+\draw[decorate, decoration={brace, amplitude=3.5pt}, line width=0.8pt, draw=inkDark]
+  ($(regHeads.north east)+(0.30,0.16)$) -- ($(regHeads.south east)+(0.30,-0.02)$)
+  node[midway, right=2.5pt, font=\rmfamily\itshape\scriptsize] {$b\!\in\!\{1,2,3\}$};
+
+\node[vcream, minimum width=4.00cm, font=\rmfamily\small] (branchOut) at (0.05, 3.05) {%
+  \textbf{Branch Means \& Variances} \\
+  \textit{$\boldsymbol{\mu}_i^{(b)}\!=\!(\mu_{\mathrm{SBP}}^{(b)},\mu_{\mathrm{DBP}}^{(b)})$,\; $\log\boldsymbol{\sigma}_i^{2,(b)}$}%
+};
+
+\node[vslate, minimum width=4.00cm, font=\rmfamily\small] (nllLoss) at (0.05, 1.05) {%
+  \textbf{Gaussian NLL Training Loss} \\
+  \textit{$\frac{1}{2}\!\left[\frac{(\mathbf{y}-\boldsymbol{\mu})^2}{\boldsymbol{\sigma}^2} + \log\boldsymbol{\sigma}^2\right]$}%
+};
+
+\draw[varrow] (qesfIn.south) -- (regHeads.north);
+\draw[varrow] (regHeads.south) -- (branchOut.north);
+\draw[vthin, dashed] (branchOut.south) -- (nllLoss.north);
+
+% =========================================================================
+% PANEL (b): Credibility Aggregation & Uncertainty Proxy
+% =========================================================================
+\node[vpanel] (hdrB) at (7.85, 8.60) {(b) Credibility \& Uncertainty};
+
+\node[vlav, minimum width=5.65cm, font=\rmfamily\small] (credHead) at (7.85, 7.38) {%
+  \textbf{Learned Credibility Head} \\
+  \textit{$w_i^{(b)} = \mathrm{Softmax}\!\left(g_b(\mathbf{z}_i, q_i) - \lambda\log\bar{\sigma}_i^{2,(b)}\right)$}%
+};
+
+\node[vop] (aggOp) at (7.85, 5.82) {$+$};
+
+\node[vblue, minimum width=2.70cm, font=\rmfamily\small] (y0Box) at (6.20, 4.42) {%
+  \textbf{Base Estimate $\hat{\mathbf{y}}_i^{(0)}$} \\
+  \textit{$\sum_b w_i^{(b)}\boldsymbol{\mu}_i^{(b)}$}%
+};
+\node[vrose, minimum width=2.75cm, font=\rmfamily\small] (uBox) at (9.50, 4.42) {%
+  \textbf{Uncertainty Proxy $u_i$} \\
+  \textit{Aleatoric + Epistemic}%
+};
+
+% Embedded real MIMIC-BP uncertainty deciles plot cleanly BELOW Panel (b)
+\node[vplotbox, inner sep=2.5pt] (uncPlot) at (7.85, 1.38) {%
+  \includegraphics[width=5.45cm,height=2.50cm,keepaspectratio]{assets/mini_urc_unc_deciles.pdf}%
+};
+\node[vsub, below=2pt of uncPlot] (uncCap) {\textit{MIMIC-BP error across uncertainty deciles ($\rho\!=\!0.043$)}};
+
+\draw[varrow] (qesfIn.east) -- (credHead.west);
+\draw[varrow] (credHead.south) -- node[velabel, right=3pt] {$w_i^{(b)}$} (aggOp.north);
+\draw[varrow] (branchOut.east) -- (4.35, 3.05) |- node[velabel, pos=0.78, above=2pt] {$\boldsymbol{\mu}_i^{(b)},\boldsymbol{\sigma}_i^{2,(b)}$} (aggOp.west);
+\draw[varrow] (aggOp.south) -- ++(0,-0.28) -| (y0Box.north);
+\draw[varrow] (aggOp.south) -- ++(0,-0.28) -| (uBox.north);
+
+% =========================================================================
+% PANEL (c): Regression-Induced Stage Posterior (100% PLANAR ZERO-CROSSING!)
+% =========================================================================
+\node[vpanel] (hdrC) at (15.35, 8.60) {(c) Regression Stage Posterior};
+
+\node[vcream, minimum width=4.60cm, font=\rmfamily\small] (cdfHead) at (15.35, 7.15) {%
+  \textbf{Gaussian Threshold CDF} \\
+  \textit{ACC/AHA cutoffs ($120,130,140$ / $80,90$)} \\
+  \textit{interval mass scaled by $\sqrt{u_i}$}%
+};
+
+\node[vmint, minimum width=4.60cm, font=\rmfamily\small] (cenHead) at (15.35, 4.90) {%
+  \textbf{Stage-Center Softmax} \\
+  \textit{distance to 4 class prototypes} \\
+  \textit{val-tuned temperature $\tau_{\mathrm{reg}}$}%
+};
+
+\node[vop] (mixOp) at (15.35, 3.15) {$+$};
+
+\node[vblue, minimum width=4.60cm, font=\rmfamily\small] (pregOut) at (15.35, 1.72) {%
+  \textbf{Regression Posterior $\mathbf{p}_i^{\mathrm{reg}}\!\in\!\Delta^3$} \\
+  \textit{forwarded to Module 3 (ADBF)}%
+};
+
+\node[vslate, minimum width=4.60cm, font=\rmfamily\footnotesize] (modOut) at (15.35, 0.45) {%
+  \textit{Also forwards $(\hat{\mathbf{y}}_i^{(0)}, u_i)$ to Modules 3--5}%
+};
+
+% 100% PLANAR, ZERO-CROSSING ROUTING between Panel (b) and Panel (c)!
+% 1. Crimson sqrt(u_i) takes INNER-UPPER lane (x=11.55, y in [4.42, 7.42]) -> top of cdfHead.west!
+\draw[vsolidred] (uBox.east) -- (11.55, 4.42) |- ($(cdfHead.west)+(0,0.26)$);
+\node[vredlabel, anchor=east] at (11.46, 5.95) {$\sqrt{u_i}$};
+
+% 2. Black y_hat^(0) takes LOWER-OUTER lane (y=3.35 -> x=12.18 -> y<=6.88) -> cenHead.west & bottom of cdfHead.west!
+%    NEVER crosses crimson (max y=6.88 < 7.42; vertical x=12.18 > 11.55; bottom y=3.35 < 4.42)!
+\draw[varrow] (y0Box.south) -- (y0Box.south |- 0,3.35) -- (12.18, 3.35) |- ($(cdfHead.west)+(0,-0.26)$);
+\draw[varrow] (12.18, 4.90) -- (cenHead.west);
+\node[velabel, anchor=south] at (10.45, 3.40) {$\hat{\mathbf{y}}_i^{(0)}$};
+
+\draw[varrow] (cdfHead.east) -- ++(0.45,0) |- (mixOp.east);
+\draw[varrow] (cenHead.south) -- (mixOp.north);
+\draw[varrow] (mixOp.south) -- (pregOut.north);
+
+% Minimal legend (NO vertical dashed dividers anywhere!)
+\node[vleg] at (7.85, -0.82) {%
+  \legStack\;\,3 parallel heteroscedastic branches
+  \qquad
+  \legPlus\;\,Credibility / posterior blend
+  \qquad
+  \legRedArr\;\,Uncertainty scale $\sqrt{u_i}$ propagation
+};
+
+\end{tikzpicture}
+\end{document}

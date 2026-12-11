@@ -1,26 +1,29 @@
 cff-version: 1.2.0
-title: "SAQM-MedFuse: Safety-aware Quality-driven Multimodal Fusion for Cuffless Blood Pressure Estimation and Risk Stratification"
-message: "If you use this code, please cite the associated paper and the MIMIC-BP dataset."
+title: "UAQM-MedFuse: Underestimation-Sensitive Quality-Driven Multimodal Fusion for Cuffless Blood Pressure Estimation and BP-stage Classification"
+message: "If you use this code, please cite the associated paper along with the MIMIC-BP and VitalDB datasets."
 type: software
 authors:
   - family-names: Zhou
     given-names: Yuang
-  - family-names: Li
-    given-names: Aoxuan
+    orcid: "https://orcid.org/0009-0005-8378-9784"
   - family-names: Qin
     given-names: Junyuan
-repository-code: "https://github.com/yazyeah/SAQM-MedFuse"
+    orcid: "https://orcid.org/0009-0001-3596-8711"
+  - family-names: Li
+    given-names: Aoxuan
+    orcid: "https://orcid.org/0009-0009-0331-2927"
+repository-code: "https://github.com/yazyeah/UAQM-MedFuse"
 license: MIT
-date-released: 2026-05-14
+date-released: 2026-12-11
 preferred-citation:
   type: article
-  title: "SAQM-MedFuse: Safety-aware Quality-driven Multimodal Fusion for Cuffless Blood Pressure Estimation and Risk Stratification"
+  title: "UAQM-MedFuse: Underestimation-Sensitive Quality-Driven Multimodal Fusion for Cuffless Blood Pressure Estimation and BP-stage Classification"
   authors:
     - family-names: Zhou
       given-names: Yuang
-    - family-names: Li
-      given-names: Aoxuan
     - family-names: Qin
       given-names: Junyuan
+    - family-names: Li
+      given-names: Aoxuan
   year: 2026
-  journal: "Preprint"
+  journal: "Biomedical Signal Processing and Control (Under Revision)"

@@ -1,0 +1,123 @@
+{
+  "n_subjects": 228,
+  "n_segments": 4560,
+  "pooled_delta_pearson_sbp": 0.24423689610320654,
+  "pooled_delta_pearson_dbp": 0.25814933104043325,
+  "mean_within_r_sbp": 0.24405792730989107,
+  "median_within_r_sbp": 0.2708781410569469,
+  "iqr_within_r_sbp": [
+    -0.035911711966574514,
+    0.5653062103074453
+  ],
+  "mean_within_r_dbp": 0.22099494614808418,
+  "median_within_r_dbp": 0.23851092578836144,
+  "pct_subjects_improved_sbp": 59.210526315789465,
+  "pct_subjects_improved_dbp": 46.92982456140351,
+  "mean_subject_gain_sbp": 0.3115610072487278,
+  "mean_subject_gain_dbp": -0.06615594646386933,
+  "wilcoxon_p_sbp": 0.0021701685923199094,
+  "wilcoxon_p_dbp": 0.22112153635626208,
+  "excursions": {
+    "abs_delta_sbp_ge_5": {
+      "n_segments": 2985,
+      "n_subjects": 228,
+      "model_mae_sbp": 12.841402758625485,
+      "support_mean_mae_sbp": 13.915159249106045,
+      "mae_gain_sbp": 1.0737564904805605,
+      "directional_agreement": 0.6100502512562814,
+      "delta_pearson_r": 0.2811380892078697
+    },
+    "abs_delta_sbp_ge_10": {
+      "n_segments": 1787,
+      "n_subjects": 223,
+      "model_mae_sbp": 16.760398655546133,
+      "support_mean_mae_sbp": 18.279597196488254,
+      "mae_gain_sbp": 1.5191985409421207,
+      "directional_agreement": 0.6289871292669278,
+      "delta_pearson_r": 0.31494022395875443
+    },
+    "abs_delta_sbp_ge_15": {
+      "n_segments": 1055,
+      "n_subjects": 203,
+      "model_mae_sbp": 20.580921675695627,
+      "support_mean_mae_sbp": 22.457128168621335,
+      "mae_gain_sbp": 1.8762064929257072,
+      "directional_agreement": 0.6578199052132702,
+      "delta_pearson_r": 0.3447107924438645
+    },
+    "abs_delta_sbp_ge_20": {
+      "n_segments": 528,
+      "n_subjects": 168,
+      "model_mae_sbp": 25.554699290882457,
+      "support_mean_mae_sbp": 27.702803308313545,
+      "mae_gain_sbp": 2.1481040174310877,
+      "directional_agreement": 0.6666666666666666,
+      "delta_pearson_r": 0.3614958149671789
+    }
+  },
+  "lability_quartiles": [
+    {
+      "quartile": "Q1",
+      "sbp_sd_min": 1.9810872652612666,
+      "sbp_sd_max": 8.78412324781607,
+      "n_subjects": 57,
+      "n_segments": 1140,
+      "model_mae_sbp": 5.70840187741999,
+      "support_mean_mae_sbp": 5.624280655174925,
+      "mae_gain_sbp": -0.08412122224506557,
+      "median_within_r_sbp": 0.2572314131265418,
+      "mean_within_r_sbp": 0.21923782837222866,
+      "pct_subjects_improved": 59.64912280701754
+    },
+    {
+      "quartile": "Q2",
+      "sbp_sd_min": 8.78412324781607,
+      "sbp_sd_max": 11.610815922361617,
+      "n_subjects": 57,
+      "n_segments": 1140,
+      "model_mae_sbp": 8.4414647888719,
+      "support_mean_mae_sbp": 8.57889473898369,
+      "mae_gain_sbp": 0.13742995011179104,
+      "median_within_r_sbp": 0.26169488794553497,
+      "mean_within_r_sbp": 0.24084633357974103,
+      "pct_subjects_improved": 56.14035087719298
+    },
+    {
+      "quartile": "Q3",
+      "sbp_sd_min": 11.610815922361617,
+      "sbp_sd_max": 14.404418781018128,
+      "n_subjects": 57,
+      "n_segments": 1140,
+      "model_mae_sbp": 10.154122570104766,
+      "support_mean_mae_sbp": 10.425087885271038,
+      "mae_gain_sbp": 0.2709653151662721,
+      "median_within_r_sbp": 0.35200234897685684,
+      "mean_within_r_sbp": 0.26223224246122184,
+      "pct_subjects_improved": 56.14035087719298
+    },
+    {
+      "quartile": "Q4",
+      "sbp_sd_min": 14.404418781018128,
+      "sbp_sd_max": 38.57428843082708,
+      "n_subjects": 57,
+      "n_segments": 1140,
+      "model_mae_sbp": 14.252433649698894,
+      "support_mean_mae_sbp": 15.174403635660807,
+      "mae_gain_sbp": 0.9219699859619137,
+      "median_within_r_sbp": 0.22803704690740734,
+      "mean_within_r_sbp": 0.25391530482637265,
+      "pct_subjects_improved": 64.91228070175438
+    }
+  ],
+  "paired_bootstrap_vs_support_mean": {
+    "gain_sbp_point": 0.3115610072487279,
+    "gain_sbp_ci_low": 0.08255684363214594,
+    "gain_sbp_ci_high": 0.5502675384805913,
+    "gain_dbp_point": -0.06615594646386933,
+    "gain_dbp_ci_low": -0.25489774317072145,
+    "gain_dbp_ci_high": 0.1238863176839389,
+    "gain_mean_point": 0.12270253039242927,
+    "gain_mean_ci_low": -0.059549031571338056,
+    "gain_mean_ci_high": 0.3222292523007643
+  }
+}

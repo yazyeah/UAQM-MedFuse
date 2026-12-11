@@ -1,0 +1,143 @@
+\documentclass[tikz,border=5pt]{standalone}
+\input{uaqm_tikz_style.tex}
+
+\begin{document}
+\inituaqmbadges
+\begin{tikzpicture}
+
+% =========================================================================
+% PANEL (a): Dual-Anchor Bank & Guided Heads (x in [-2.1, 2.8])
+% =========================================================================
+\node[vpanel] (hdrA) at (0.35, 8.85) {(a) Dual-Anchor Feature Bank};
+
+\node[vblue, minimum width=4.20cm, font=\rmfamily\small] (anchors) at (0.35, 7.50) {%
+  \textbf{Frozen Dual Anchors (A \& B)} \badgeFrozen \\
+  \textit{Opt-Long \& Dual-Max QESF+URC} \\
+  \textit{zero target-query leakage}%
+};
+\drawstack{anchors}{palBlue}{2}{2.8}{2.2}
+\draw[decorate, decoration={brace, amplitude=3.5pt}, line width=0.8pt, draw=inkDark]
+  ($(anchors.north east)+(0.26,0.14)$) -- ($(anchors.south east)+(0.26,-0.02)$)
+  node[midway, right=2.5pt, font=\rmfamily\itshape\scriptsize] {$2\times$};
+
+\node[vslate, minimum width=4.20cm, font=\rmfamily\small] (bank) at (0.35, 5.45) {%
+  \textbf{1,784-d Anchor Feature Bank} \\
+  \textit{embeddings, routing $\boldsymbol{\alpha}$, $q$, $u_i$, $\Delta_{A-B}$}%
+};
+
+\node[vlav, minimum width=4.20cm, font=\rmfamily\small] (mlp) at (0.35, 3.72) {%
+  \textbf{Guided Multi-Task MLP} \\
+  \textit{LayerNorm $\to 1784\!\to\!384\!\to\!384$}%
+};
+
+\node[vpeach, minimum width=1.30cm, font=\rmfamily\footnotesize] (hCls) at (-1.10, 1.72) {%
+  \textbf{4-Class} \\ \textit{$\mathbf{p}_i^{\mathrm{cls}}$}%
+};
+\node[vcream, minimum width=1.30cm, font=\rmfamily\footnotesize] (hOrd) at (0.35, 1.72) {%
+  \textbf{3-Ordinal} \\ \textit{$\mathbf{p}_i^{\mathrm{ord}}$}%
+};
+\node[vrose, minimum width=1.30cm, font=\rmfamily\footnotesize] (hPrx) at (1.80, 1.72) {%
+  \textbf{Proxy BP} \\ \textit{$\hat{\mathbf{y}}_i^{\mathrm{prx}}$}%
+};
+
+\node[vsub] at (0.35, 0.42) {\textit{Temp.-scaled ($T\!=\!2.15$) on MIMIC-BP val only}};
+
+\draw[varrow] (anchors.south) -- (bank.north);
+\draw[varrow] (bank.south) -- (mlp.north);
+\draw[varrow] (mlp.south) -- ++(0,-0.40) -| (hCls.north);
+\draw[varrow] (mlp.south) -- (hOrd.north);
+\draw[varrow] (mlp.south) -- ++(0,-0.40) -| (hPrx.north);
+
+% =========================================================================
+% PANEL (b): 5-Expert Posterior Fusion & Reweighting (x in [4.7, 10.2])
+% =========================================================================
+\node[vpanel] (hdrB) at (7.45, 8.85) {(b) 5-Expert Posterior Fusion};
+
+\node[vblue, minimum width=4.85cm, font=\rmfamily\small] (regIn) at (7.45, 7.62) {%
+  \textbf{Calibrated Anchor Posteriors} \\
+  \textit{$\mathbf{p}_i^{\mathrm{reg,A}},\;\mathbf{p}_i^{\mathrm{reg,B}}$ (CDF + Center) \& $\mathbf{p}_i^{\mathrm{meta}}$}%
+};
+
+\node[vpeach, minimum width=4.85cm, font=\rmfamily\small] (moe5) at (7.45, 5.50) {%
+  \textbf{5 Audited Posterior Experts} \badgeVal \\
+  \textit{Reg-A $|$ Reg-B $|$ Guided-Cls $|$ Ord $|$ Meta-Clf} \\
+  \textit{$\boldsymbol{\beta}\!=\!(0.40,0.30,0,0,0.30)$ on val}%
+};
+\drawstack{moe5}{palPeach}{3}{2.8}{2.2}
+\draw[decorate, decoration={brace, amplitude=3.5pt}, line width=0.8pt, draw=inkDark]
+  ($(moe5.north east)+(0.30,0.16)$) -- ($(moe5.south east)+(0.30,-0.02)$)
+  node[midway, right=2.5pt, font=\rmfamily\itshape\scriptsize] {$5\times$};
+
+\node[vop] (mixP) at (7.45, 3.72) {$+$};
+
+\node[vcream, vdashed, minimum width=4.65cm, font=\rmfamily\footnotesize] (rew) at (7.45, 2.28) {%
+  \textbf{Sharpness \& Prior Reweighting} \badgeVal \\
+  \textit{$\tilde{p}_i(c) \propto \hat{p}_i(c)^{\gamma}\nu_c$,\; $\gamma\!=\!1.05$, $\boldsymbol{\nu}\!=\!(1,1.25,1.4,1.7)$}%
+};
+
+\node[vmint, minimum width=4.85cm, font=\rmfamily\small] (ptilde) at (7.45, 0.72) {%
+  \textbf{Reweighted Posterior $\tilde{\mathbf{p}}_i\!\in\!\Delta^3$} \\
+  \textit{forwarded to bounded fusion gate}%
+};
+
+% Clean combined bus from all 3 guided outputs -> Panel (b) (wide clear lane x=3.85!)
+\draw[varrow] (regIn.south) -- (moe5.north);
+\draw[varrow] (hCls.south) -- ++(0,-0.32) -| (3.85, 5.50) -- (moe5.west);
+\draw[varrow] (hOrd.south) -- ++(0,-0.32) -| (3.85, 5.50);
+\draw[varrow] (hPrx.south) -- ++(0,-0.32) -| (3.85, 5.50);
+\node[velabel, fill=white, inner sep=1.4pt] at (3.85, 3.55) {$\mathbf{p}^{\mathrm{cls}},\mathbf{p}^{\mathrm{ord}},\hat{\mathbf{y}}^{\mathrm{prx}}$};
+
+\draw[varrow] (moe5.south) -- (mixP.north);
+\draw[varrow] (mixP.south) -- (rew.north);
+\draw[varrow] (rew.south) -- (ptilde.north);
+
+% =========================================================================
+% PANEL (c): Bounded Posterior Gate & Clinical Screening (x in [11.9, 18.8])
+% =========================================================================
+\node[vpanel] (hdrC) at (15.40, 8.85) {(c) Bounded Gate \& Recall Screening};
+
+% Positioned so regIn.east -> fgate.west+0.30 is 100% DEAD-STRAIGHT HORIZONTAL!
+\node[vrose, vdashed, minimum width=6.05cm, font=\rmfamily\small] (fgate) at (15.40, 7.32) {%
+  \textbf{Bounded Posterior Feedback Gate} \badgeVal \\
+  \textit{$\mathbf{p}_i^{\mathrm{fused}} = (1-\lambda_i)\tilde{\mathbf{p}}_i + \lambda_i\mathbf{p}_i^{\mathrm{reg}}$,\; $\lambda_i\!\in\![0,0.15]$} \\
+  \textit{Stage-2 AUPRC $0.585$, Macro-F1 $0.516$}%
+};
+
+% Clinical screening box paired cleanly with nanobanana triage icon (visible straight shafts!)
+\node[vplotbox, inner sep=1.8pt] (triIcon) at (12.60, 5.05) {%
+  \includegraphics[width=1.22cm]{assets/icon_triage_risk.png}%
+};
+\node[vblue, vdashed, minimum width=4.35cm, font=\rmfamily\footnotesize] (screen) at (16.10, 5.05) {%
+  \textbf{Val-Tuned Operating Points} \badgeVal \\
+  \textit{Argmax ($50.0\%$) $\to$ Val-F2 ($64.6\%$)} \\
+  \textit{Val-R80 ($81.1\%$) $\to$ Val-R85 ($84.5\%$)}%
+};
+
+% Real Stage-2 PR curve thumbnail cleanly BELOW screen
+\node[vplotbox, inner sep=2.5pt] (prPlot) at (15.40, 1.98) {%
+  \includegraphics[width=5.35cm,height=2.82cm,keepaspectratio]{assets/mini_adbf_stage2_pr.pdf}%
+};
+\node[vsub, below=2pt of prPlot] {\textit{MIMIC-BP test Stage-2 PR frontier (iso-F1 \& thresholds)}};
+
+% 100% straight, crisp arrows in Panel (c) (ZERO S-bends!)
+\draw[varrow] (regIn.east) -- node[velabel, above=2pt, pos=0.48] {$\mathbf{p}_i^{\mathrm{reg}}, u_i$} (regIn.east -| fgate.west);
+\draw[varrow] (ptilde.east) -- (11.55, 0.72) |- node[velabel, pos=0.25, right=2pt, fill=white] {$\tilde{\mathbf{p}}_i$} ($(fgate.west)+(0,-0.25)$);
+\draw[varrow] (screen.north |- fgate.south) -- (screen.north); % 100% DEAD-STRAIGHT vertical!
+\draw[varrow] (triIcon.east) -- (screen.west);                 % generous 0.65cm straight shaft!
+\draw[vthin, dashed] (screen.south) -- (prPlot.north -| screen.south);
+% Explicit output arrow to Module 4 (TBC)
+\draw[vsolidred] (fgate.east) -- ++(0.75,0) node[vredlabel, anchor=west, align=left] {$\mathbf{p}_i^{\mathrm{fused}}$\\to Mod.\,4\\(TBC)};
+
+% Minimal legend (NO vertical dashed dividers!)
+\node[vleg] at (8.3, -0.58) {%
+  \badgeFrozen\;\,Frozen training anchors
+  \qquad
+  \badgeVal\;\,Fitted strictly on MIMIC-BP validation
+  \qquad
+  \legPlus\;\,Convex posterior mixture
+  \qquad
+  \legRedArr\;\,Stage-2 posterior to TBC
+};
+
+\end{tikzpicture}
+\end{document}

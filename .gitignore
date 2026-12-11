@@ -12,7 +12,7 @@ env/
 .DS_Store
 Thumbs.db
 
-# Local data and generated outputs
+# Local data, caches, and generated outputs
 data/
 Datasets/
 outputs/
@@ -21,7 +21,7 @@ checkpoints/
 temp*/
 tmp*/
 
-# Restricted clinical data and derived per-subject artifacts
+# Restricted clinical waveforms and raw split/prediction files
 **/ppg/
 **/ecg/
 **/abp/
@@ -45,10 +45,21 @@ tmp*/
 *.tar.gz
 *.7z
 
-# Manuscript PDFs downloaded locally
+# Local manuscript PDFs and build intermediates
 Papers/
 *.pdf
+*.aux
+*.log
+*.bbl
+*.blg
+*.out
+*.fls
+*.fdb_latexmk
 
-# Keep curated, anonymized aggregate paper results
+# Keep curated anonymized aggregate results, figures, and TikZ embedded mini-plots
 !results/
 !results/**
+!figures/
+!figures/*.png
+!tikz/assets/*.pdf
+!tikz/assets/*.png

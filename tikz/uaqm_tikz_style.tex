@@ -1,0 +1,116 @@
+% Shared Vaswani-style + academic pastel TikZ palette and component styles
+% Combines Vaswani et al. (Attention Is All You Need) Fig. 1 (2D) & Fig. 2 (3D stacked)
+% with publication Times serif typography and compact horizontal stage dividers.
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usetikzlibrary{
+  arrows.meta,
+  positioning,
+  fit,
+  backgrounds,
+  calc,
+  shapes.geometric,
+  decorations.pathreplacing
+}
+
+% Soft academic pastel palette (matching Vaswani / MPD-v5 aesthetic)
+\definecolor{palBlue}{HTML}{D6EEF8}
+\definecolor{palPeach}{HTML}{FDE4C8}
+\definecolor{palMint}{HTML}{DDF1DC}
+\definecolor{palLav}{HTML}{E5E3F6}
+\definecolor{palCream}{HTML}{FAF7CA}
+\definecolor{palRose}{HTML}{FBE0E2}
+\definecolor{palSlate}{HTML}{E9EEF2}
+\definecolor{palFrame}{HTML}{F7F8FA}
+\definecolor{inkDark}{HTML}{1A1E24}
+\definecolor{inkMuted}{HTML}{4A5568}
+\definecolor{divGray}{HTML}{B0B8C1}
+\definecolor{accentCrimson}{HTML}{B22222}
+\definecolor{accentBlue}{HTML}{006699}
+\definecolor{accentTeal}{HTML}{00796B}
+
+\tikzset{
+  >={Stealth[length=4.5pt,width=3.6pt]},
+  font=\rmfamily,
+  vblock/.style={
+    rectangle,
+    draw=inkDark,
+    line width=0.95pt,
+    rounded corners=3.5pt,
+    align=center,
+    inner sep=4.5pt,
+    minimum height=19pt,
+    text=inkDark,
+    font=\rmfamily\normalsize
+  },
+  vblue/.style={vblock, fill=palBlue},
+  vpeach/.style={vblock, fill=palPeach},
+  vmint/.style={vblock, fill=palMint},
+  vlav/.style={vblock, fill=palLav},
+  vcream/.style={vblock, fill=palCream},
+  vrose/.style={vblock, fill=palRose},
+  vslate/.style={vblock, fill=palSlate},
+  vwhite/.style={vblock, fill=white},
+  vdashed/.style={dashed, line width=0.95pt},
+  vframe/.style={
+    rectangle,
+    draw=inkDark,
+    line width=0.95pt,
+    rounded corners=6.5pt,
+    fill=palFrame,
+    inner sep=7pt
+  },
+  vplotbox/.style={
+    rectangle,
+    draw=inkDark,
+    line width=0.85pt,
+    rounded corners=5pt,
+    fill=white,
+    inner sep=3pt
+  },
+  vop/.style={
+    circle,
+    draw=inkDark,
+    line width=0.95pt,
+    fill=white,
+    inner sep=0.6pt,
+    minimum size=15.5pt,
+    font=\bfseries\normalsize,
+    text=inkDark
+  },
+  varrow/.style={->, draw=inkDark, line width=1.0pt, rounded corners=4pt},
+  vfeedback/.style={->, draw=accentCrimson, line width=1.0pt, dashed, rounded corners=4pt},
+  vsolidred/.style={->, draw=accentCrimson, line width=1.0pt, rounded corners=4pt},
+  vthin/.style={->, draw=inkMuted, line width=0.85pt, rounded corners=3pt},
+  vpanel/.style={font=\rmfamily\bfseries\large, text=inkDark, align=center},
+  vsub/.style={font=\rmfamily\itshape\footnotesize, text=inkMuted, align=center},
+  velabel/.style={font=\rmfamily\itshape\footnotesize, text=inkDark, inner sep=1.2pt},
+  vredlabel/.style={font=\rmfamily\itshape\footnotesize, text=accentCrimson, inner sep=1.2pt},
+  vleg/.style={font=\rmfamily\small, text=inkDark}
+}
+
+% Vaswani Fig. 2 style 3D offset stacked layers BEHIND a named node
+\newcommand{\drawstack}[5]{%
+  \begin{scope}[on background layer]
+    \foreach \k in {#3,...,1} {
+      \pgfmathsetmacro{\ox}{\k * #4}
+      \pgfmathsetmacro{\oy}{\k * #5}
+      \pgfmathsetmacro{\op}{max(0.30, 0.88 - 0.22*\k)}
+      \path[draw=inkDark, draw opacity=\op, line width=0.8pt, rounded corners=3.5pt, fill=#2, fill opacity=\op]
+        ($(#1.south west)+(\ox pt,\oy pt)$) rectangle ($(#1.north east)+(\ox pt,\oy pt)$);
+    }
+  \end{scope}
+}
+
+% Pure LaTeX crisp micro-badges (zero nested \tikz inside nodes!)
+\newcommand{\inituaqmbadges}{}
+\newcommand{\badgeFrozen}{{\setlength{\fboxsep}{1.2pt}\setlength{\fboxrule}{0.65pt}\fcolorbox{accentBlue}{palBlue}{\rmfamily\scriptsize\bfseries\textcolor{accentBlue}{F}}}}
+\newcommand{\badgeVal}{{\setlength{\fboxsep}{1.2pt}\setlength{\fboxrule}{0.65pt}\fcolorbox{accentTeal}{palMint}{\rmfamily\scriptsize\bfseries\textcolor{accentTeal}{V}}}}
+\newcommand{\badgeSubj}{{\setlength{\fboxsep}{1.2pt}\setlength{\fboxrule}{0.65pt}\fcolorbox{accentCrimson}{palPeach}{\rmfamily\scriptsize\bfseries\textcolor{accentCrimson}{S}}}}
+% Legend inline glyphs (used inside plain vleg nodes without minimum width/dashed)
+\newcommand{\legStack}{\tikz[baseline=-0.4ex]{\draw[draw=inkDark,fill=palPeach,rounded corners=1.2pt,line width=0.6pt] (0.09,0.07) rectangle (0.37,0.25); \draw[draw=inkDark,fill=palPeach,rounded corners=1.2pt,line width=0.75pt] (0,0) rectangle (0.28,0.18);}}
+\newcommand{\legPlus}{\tikz[baseline=-0.55ex]\node[circle,draw=inkDark,fill=white,line width=0.8pt,inner sep=0.4pt,minimum size=11pt,font=\scriptsize\bfseries,text=inkDark]{$+$};}
+\newcommand{\legRedArr}{\tikz[baseline=-0.4ex]\draw[->,>=Stealth,draw=accentCrimson,line width=0.95pt] (0,0) -- (0.55,0);}
+\newcommand{\legRedDash}{\tikz[baseline=-0.4ex]\draw[->,>=Stealth,draw=accentCrimson,dashed,line width=0.95pt] (0,0) -- (0.55,0);}
