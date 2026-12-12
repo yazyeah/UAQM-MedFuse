@@ -49,7 +49,7 @@
 % =========================================================================
 \node[vpanel] (hdrB) at (6.65, 9.75) {(b) Dual-Stream Encoders};
 
-\node[vrose, minimum width=4.90cm, font=\rmfamily\small] (patch) at (6.65, 0.65) {%
+\node[vrose, minimum width=5.15cm, font=\rmfamily\small] (patch) at (6.65, 0.65) {%
   \textbf{Patch Embedding Conv1D} \\
   \textit{$64\!\to\!160$, $k\!=\!25$, $s\!=\!16$ ($\le\!96$ tokens)}%
 };
@@ -63,7 +63,6 @@
   \textbf{Multi-Head Attention} \\
   \textit{$h\!=\!8$ heads, $d_{\mathrm{model}}\!=\!160$}%
 };
-\drawstack{mha}{palPeach}{3}{2.7}{2.2}
 
 \node[vcream, minimum width=3.45cm, minimum height=17pt, font=\rmfamily\small] (an1) at (6.65, 4.86) {%
   \textbf{Add \& Norm}%
@@ -76,22 +75,23 @@
   \textbf{Add \& Norm}%
 };
 
-% Curly brace & h=8 node tucked cleanly on right; symmetric padding anchors align encBox with apool & patch!
-\draw[decorate, decoration={brace, amplitude=3.2pt}, line width=0.8pt, draw=inkDark]
-  ($(mha.north east)+(0.18,0.14)$) -- ($(mha.south east)+(0.18,-0.02)$)
-  node[midway, right=2pt, font=\rmfamily\itshape\scriptsize] (h8lbl) {$h\!=\!8$};
+% Curly brace aligned EXACTLY to the 3D Multi-Head Attention stack (3 layers x 1.8pt = 5.4pt height, 3 x 2.3pt = 6.9pt right)!
+\draw[decorate, decoration={brace, amplitude=3.0pt}, line width=0.8pt, draw=inkDark]
+  ($(mha.north east)+(0.30,5.4pt)$) -- ($(mha.south east)+(0.30,0pt)$)
+  node[midway, right=2.5pt, font=\rmfamily\itshape\scriptsize] (h8lbl) {$h\!=\!8$};
 
-% Explicit symmetric bounds so encBox is 5.05cm wide centered at EXACT x=6.65, with generous bottom margin for residual skip!
-\coordinate (encL) at (4.35, 3.62);
-\coordinate (encR) at (8.95, 3.62);
+% Draw encBox FIRST on background layer, THEN \drawstack{mha} on background layer so 3D head cards show cleanly on top of encBox!
+\coordinate (encL) at (4.12, 3.62);
+\coordinate (encR) at (9.18, 3.62);
 \coordinate (encB) at (6.65, 2.62);
 \begin{scope}[on background layer]
   \node[vframe, fit=(mha)(an1)(ffn)(an2)(h8lbl)(encL)(encR)(encB), inner xsep=5pt, inner ysep=6.5pt] (encBox) {};
 \end{scope}
+\drawstack{mha}{palPeach}{3}{2.3}{1.8}
 \node[font=\rmfamily\bfseries\small, text=inkDark, anchor=west] at ($(encBox.east)+(0.10,0)$) {$N\!=\!3$};
 
-% Top Attentive Pooling + Skip: EXACT same center x=6.65 & matching width (4.90cm), generous 0.44cm vertical gap above encBox!
-\node[vlav, minimum width=4.90cm, font=\rmfamily\small] (apool) at (6.65, 8.64) {%
+% Top Attentive Pooling + Skip: EXACT same center x=6.65 & matching width (5.15cm), generous vertical gap above encBox!
+\node[vlav, minimum width=5.15cm, font=\rmfamily\small] (apool) at (6.65, 8.64) {%
   \textbf{Attentive Pool + Skip} \textit{$\Rightarrow \mathbf{h}_i^{(m)}\!\in\!\mathbb{R}^{160}$}%
 };
 \drawstack{apool}{palLav}{2}{2.3}{1.9}

@@ -26,7 +26,7 @@ UAQM-MedFuse integrates five modular components trained and evaluated under a st
 Dual-stream multi-scale Res-SE + Transformer encoders ($N = 3$, $h = 8$, $d_{\text{model}} = 160$) paired with a 10-descriptor quality predictor and top-2 sparse mixture-of-experts router (PPG, ECG, Joint, and Cross experts) that smoothly offloads probability mass to ECG (`9% → 62%`) under PPG sensor loss.
 
 <p align="center">
-  <img src="figures/Fig_01_QESF.png?v=2" alt="Module 1: Quality-Aware Encoding and Sparse Fusion (QESF)" width="96%"/>
+  <img src="figures/Fig_01_QESF.png?v=3" alt="Module 1: Quality-Aware Encoding and Sparse Fusion (QESF)" width="96%"/>
 </p>
 
 ### 2. URC — Uncertainty-Aware Regression and Credibility Aggregation
