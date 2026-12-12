@@ -63,6 +63,10 @@ Explicit operational separation between zero-label multi-branch Ridge cohort ref
 
 All neural encoders and guided heads are trained strictly on MIMIC-BP training subjects (**1,067 subjects**, 32,010 segments); all post-hoc cohort calibrators, personalization priors, fusion weights, tail gates, and clinical screening thresholds are fitted exclusively on MIMIC-BP validation subjects (**229 subjects**); held-out MIMIC-BP test subjects (**228 subjects**, 4,560 query segments) and external VitalDB surgical cases (**177 cases**, 17,650 query windows) are evaluated strictly frozen.
 
+<p align="center">
+  <img src="figures/Fig_06_split_class_distribution.png" alt="Audited Subject-Disjoint Data Partitions and Bivariate Reference BP Distributions" width="92%"/>
+</p>
+
 ### 1. MIMIC-BP Internal Held-Out Test Set (228 subjects, 4,560 query segments)
 
 | System | k | SBP MAE | DBP MAE | Mean MAE | SBP Bias | SBP SD | Accuracy | Macro-F1 | Stage-2 Recall / AUPRC |
@@ -80,10 +84,6 @@ All neural encoders and guided heads are trained strictly on MIMIC-BP training s
 
 <p align="center">
   <img src="figures/Fig_08_agreement_and_range_bias.png" alt="Regression Agreement, 3D Error Surface, and Range-Stratified Bias" width="92%"/>
-</p>
-
-<p align="center">
-  <img src="figures/Fig_09_classification_pr_recall_screening.png" alt="Imbalance-Aware Classification, Precision-Recall Curves, and 3D Clinical Screening Frontier" width="92%"/>
 </p>
 
 <p align="center">
