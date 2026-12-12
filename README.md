@@ -1,16 +1,15 @@
 # UAQM-MedFuse: Underestimation-Sensitive Quality-Driven Multimodal Fusion for Cuffless Blood Pressure Estimation and BP-Stage Classification
 
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/yazyeah/UAQM-MedFuse)
-[![Journal](https://img.shields.io/badge/Journal-Elsevier%20BSPC-0E8A7D)](https://www.sciencedirect.com/journal/biomedical-signal-processing-and-control)
+[![Ask DeepWiki](https://img.shields.io/badge/DeepWiki-Ask%20DeepWiki-5865F2?logo=bookstack&logoColor=white)](https://deepwiki.com/yazyeah/UAQM-MedFuse)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-1B4F72.svg)](LICENSE)
-[![Protocol](https://img.shields.io/badge/Protocol-Strict%20Zero--Leakage-2E86AB)](#audited-zero-leakage-benchmark-results)
 
 Official refactored, strictly leak-free reproducibility codebase, audited benchmark summaries, and native LaTeX/TikZ architecture sources for:
 
 > **UAQM-MedFuse: Underestimation-Sensitive Quality-Driven Multimodal Fusion for Cuffless Blood Pressure Estimation and BP-stage Classification**  
 > Yuang Zhou\*, Junyuan Qin, and Aoxuan Li  
 > *Dundee International Institute, Central South University, Changsha, China*  
-> *Submitted to [Biomedical Signal Processing and Control (BSPC)](https://www.sciencedirect.com/journal/biomedical-signal-processing-and-control)*  
 > *Interactive Codebase Wiki:* [DeepWiki — yazyeah/UAQM-MedFuse](https://deepwiki.com/yazyeah/UAQM-MedFuse)
 
 > **Clinical Scope Disclaimer:** UAQM-MedFuse is an investigational research benchmark designed to study underestimation-sensitive cuffless blood pressure modeling under strict subject-disjoint evaluation. It is **not** clinically validated under ISO 81060-2, ISO 81060-3:2022, or IEEE 1708-2025, and must **not** be used for diagnostic screening, acute hypertensive crisis detection, or clinical decision-making.
@@ -21,7 +20,7 @@ Official refactored, strictly leak-free reproducibility codebase, audited benchm
 
 ## Five-Module Architecture Overview
 
-UAQM-MedFuse integrates five modular components trained and evaluated under a strictly subject-disjoint, zero-leakage protocol (split SHA-256 `e84c165365ed98e5fc5a3c0f264b3884c55edadbb43f2c4022215544a4dbd400`):
+UAQM-MedFuse integrates five modular components trained and evaluated under a strictly subject-disjoint, zero-leakage protocol:
 
 ### 1. QESF — Quality-Aware Encoding and Sparse Fusion
 Dual-stream multi-scale Res-SE + Transformer encoders ($N = 3$, $h = 8$, $d_{\text{model}} = 160$) paired with a 10-descriptor quality predictor and top-2 sparse mixture-of-experts router (PPG, ECG, Joint, and Cross experts) that smoothly offloads probability mass to ECG (`9% → 62%`) under PPG sensor loss.
