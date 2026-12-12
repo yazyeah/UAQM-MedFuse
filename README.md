@@ -19,9 +19,9 @@ UAQM-MedFuse integrates five modular components trained and evaluated under a st
 
 1. **QESF (Quality-Aware Encoding and Sparse Fusion):** Dual-stream multi-scale Res-SE + Transformer encoders ($N=3$, $h=8$, $d_{\mathrm{model}}=160$) paired with a 10-descriptor quality predictor and top-2 sparse mixture-of-experts router (PPG, ECG, Joint, and Cross experts).
 2. **URC (Uncertainty-Aware Regression and Credibility Aggregation):** Three heteroscedastic regression branches (PPG, ECG, Fused) combined via learned credibility weights into base BP $\hat{\mathbf{y}}_i^{(0)}$, decomposed aleatoric + epistemic uncertainty proxy $u_i$, and regression-induced stage posterior $\mathbf{p}_i^{\mathrm{reg}}$.
-3. **ADBF (Anchor-Guided Decision and Bounded Posterior Fusion):** Two frozen strict anchors feeding a 1,784-d feature bank and guided multi-task MLP; five audited posterior experts (`Reg-A`, `Reg-B`, `Guided-Cls`, `Ord`, `Meta-Clf`) fused via validation-selected convex weights, class-prior reweighting, and an uncertainty-bounded feedback gate ($\lambda_i \in [0, 0.15]$) supporting validation-frozen recall-optimized screening thresholds.
-4. **TBC (Tail-Bias Calibration and Residual Correction):** Three validation-fitted additive upper-tail pathways governed by an explicit validation degradation guard ($\Delta\mathrm{MAE}_{\mathrm{val}} \le +0.08$ mmHg; observed test cost $+0.029$ mmHg) and physiological clipping ($[60,230]/[30,140]$ mmHg).
-5. **POCR (Reference-BP Calibration, Subject Personalization, and Conformal Intervals):** Explicit separation of zero-label cohort reference-BP calibration ($k=0$), empirical-Bayes shrinkage affine personalization ($k \in \{1, 3, 5, 10\}$; slope $\in [0.80, 1.22]$), and strictly disjoint $5+5$ uncertainty-scaled conformal intervals with finite-sample order rank $\lceil(n_{\mathrm{cal}}+1)(1-\alpha)\rceil$.
+3. **ADBF (Anchor-Guided Decision and Bounded Posterior Fusion):** Two frozen strict anchors feeding a 1,784-d feature bank and guided multi-task MLP; five audited posterior experts (`Reg-A`, `Reg-B`, `Guided-Cls`, `Ord`, `Meta-Clf`) fused via validation-selected convex weights, class-prior reweighting ($\boldsymbol{\nu}=(1.00, 1.30, 1.55, 2.00)$), and an uncertainty-bounded feedback gate ($\lambda_i \in [0, 0.15]$) supporting validation-frozen recall-optimized screening thresholds.
+4. **TBC (Tail-Bias Calibration and Residual Correction):** Three validation-fitted additive upper-tail pathways governed by an explicit validation degradation guard ($\Delta\mathrm{MAE}_{\mathrm{val}} \le +0.08$ mmHg; observed test cost $+0.038$ mmHg) and physiological clipping ($[60,230]/[30,140]$ mmHg).
+5. **POCR (Reference-BP Calibration, Subject Personalization, and Conformal Intervals):** Explicit separation of zero-label multi-branch Ridge cohort reference-BP calibration ($k=0$, $\alpha=500$ validation-selected), Empirical-Bayes Ridge-slope personalization ($k \in \{1, 3, 5, 10\}$; $\lambda=(6,6)$, $s^{\mathrm{pr}}=(1.0, 0.5)$ validation-selected, slope $\in [0, 2.5]$), and strictly disjoint $5+5$ uncertainty-scaled conformal intervals with finite-sample order rank $\lceil(n_{\mathrm{cal}}+1)(1-\alpha)\rceil$.
 
 <p align="center">
   <img src="figures/Fig_01_QESF.png" alt="Module 1: Quality-Aware Encoding and Sparse Fusion (QESF)" width="96%"/>
@@ -31,22 +31,22 @@ UAQM-MedFuse integrates five modular components trained and evaluated under a st
 
 ## Audited Zero-Leakage Benchmark Results
 
-All neural encoders and guided heads are trained strictly on MIMIC-BP training subjects (**1,067 subjects**, 32,010 segments); all post-hoc fusion weights, tail gates, and clinical screening thresholds are fitted exclusively on MIMIC-BP validation subjects (**229 subjects**); held-out MIMIC-BP test subjects (**228 subjects**, 4,560 query segments) and external VitalDB surgical cases (**177 cases**, 17,650 query windows) are evaluated strictly frozen.
+All neural encoders and guided heads are trained strictly on MIMIC-BP training subjects (**1,067 subjects**, 32,010 segments); all post-hoc cohort calibrators, personalization priors, fusion weights, tail gates, and clinical screening thresholds are fitted exclusively on MIMIC-BP validation subjects (**229 subjects**); held-out MIMIC-BP test subjects (**228 subjects**, 4,560 query segments) and external VitalDB surgical cases (**177 cases**, 17,650 query windows) are evaluated strictly frozen.
 
 ### 1. MIMIC-BP Internal Held-Out Test Set (228 subjects, 4,560 query segments)
 
 | System | $k$ | SBP MAE | DBP MAE | Mean MAE | SBP Bias | SBP SD | Accuracy | Macro-F1 | Stage-2 Recall / AUPRC |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Anchor A (raw, uncalibrated) | 0 | 21.11 | 10.78 | 15.95 | +18.04 | 17.82 | 0.142 | 0.145 | 0.000 / --- |
-| UAQM-MedFuse (cohort-cal) | 0 | 14.46 | 9.23 | 11.85 | +1.14 | 17.81 | 0.629 | 0.235 | 0.003 / 0.102 |
+| UAQM-MedFuse (cohort-cal) | 0 | 14.28 | 9.19 | 11.73 | +1.21 | 17.59 | 0.629 | 0.247 | 0.009 / 0.110 |
 | Support mean (model-free control) | 10 | 9.95 | 5.59 | 7.77 | -0.02 | 13.12 | 0.708 | 0.479 | 0.351 / --- |
-| **UAQM-MedFuse (complete)** | **10** | **9.64** | **5.65** | **7.65** | **+0.31** | **12.79** | **0.716** | **0.516** | **0.500 / 0.585** |
+| **UAQM-MedFuse (EB-Ridge, complete)** | **10** | **9.44** | **5.26** | **7.35** | **+0.43** | **12.55** | **0.720** | **0.521** | **0.509 / 0.596** |
 
-- **Paired Subject-Cluster Bootstrap (2,000 replicates, $k=10$ vs. Support Mean):** SBP MAE gain **`+0.31 mmHg`** (95% CI `[+0.08, +0.55] mmHg`, Wilcoxon $p=0.0022$); DBP difference `-0.07 mmHg` (95% CI `[-0.25, +0.12] mmHg`, $p=0.221$).
-- **Dynamic BP Excursions ($|\Delta\mathrm{SBP}|$):** SBP MAE gains grow monotonically from **`+1.07 mmHg`** ($\ge 5$ mmHg, 61.0% directional agreement) to **`+1.52 mmHg`** ($\ge 10$), **`+1.88 mmHg`** ($\ge 15$), and **`+2.15 mmHg`** ($\ge 20$ mmHg, 66.7% directional agreement, $r=0.361$); labile quartile Q4 gain **`+0.92 mmHg`** (64.9% subjects improved).
-- **Stage-2 Screening Frontier (Validation-Frozen Cutoffs):** Argmax `50.0%` recall (`60.5%` PPV, `5.9%` alert) $\to$ Val-F2 `64.6%` (`42.1%` PPV, `11.0%` alert) $\to$ Val-R80 `81.1%` (`27.3%` PPV, `21.4%` alert) $\to$ Val-R85 `84.5%` (`22.5%` PPV, `27.0%` alert). Severe $\mathrm{SBP}\ge 160$ mmHg: direct `1/30` (`3.3%`), recall-tuned (`>=139.5` mmHg) `17/30` (`56.7%` at `7.7%` PPV); $\mathrm{SBP}\ge 180$ mmHg: `0/1`.
-- **Upper-Tail Bias Reduction (TBC):** High-SBP ($\ge 140$ mmHg) signed bias reduced from `-16.36` (support mean) and `-14.11` (without TBC) to **`-12.10 mmHg`**; $\ge 160$ mmHg bias reduced from `-36.73` to **`-30.36 mmHg`** at `+0.029 mmHg` overall MAE trade-off.
-- **25-Point Joint 2D Stress Grid ($5\times 5$ PPG Dropout $\times$ Gaussian Noise):** Mean BP MAE transitions smoothly from **`7.65 mmHg`** (clean) to **`9.17 mmHg`** (100% PPG dropout) and **`10.20 mmHg`** (100% PPG loss + $\sigma=0.40$ noise; ECG routing weight sustained at `0.603–0.620`).
+- **Paired Subject-Cluster Bootstrap (2,000 replicates, $k=10$ vs. Support Mean):** Significant gains on **both** targets — SBP MAE gain **`+0.52 mmHg`** (95% CI `[+0.28, +0.75] mmHg`, Wilcoxon $p = 1.9 \times 10^{-6}$, `63.2%` of subjects improved); DBP MAE gain **`+0.32 mmHg`** (95% CI `[+0.18, +0.48] mmHg`, $p = 1.1 \times 10^{-6}$, `62.7%` improved); mean BP gain **`+0.42 mmHg`** (95% CI `[+0.25, +0.59] mmHg`).
+- **Dynamic BP Excursions ($|\Delta\mathrm{SBP}|$):** SBP MAE gains grow monotonically from **`+1.31 mmHg`** ($\ge 5$ mmHg, `56.8%` directional agreement) to **`+1.97 mmHg`** ($\ge 10$), **`+2.56 mmHg`** ($\ge 15$), and **`+3.07 mmHg`** ($\ge 20$ mmHg, `64.0%` directional agreement, $r = 0.450$). Positive gains hold across **all four** lability quartiles Q1--Q4 (`+0.19`, `+0.13`, `+0.51`, and **`+1.24 mmHg`** in Q4), with median within-subject $r = 0.305$ (SBP) and $0.282$ (DBP).
+- **Stage-2 Screening Frontier (Validation-Frozen Cutoffs):** Argmax `50.9%` recall (`58.4%` PPV, `6.3%` alert) $\to$ Val-F2 `67.1%` (`44.1%` PPV, `10.9%` alert) $\to$ Val-R80 `80.5%` (`31.6%` PPV, `18.3%` alert) $\to$ Val-R85 `88.1%` (`23.3%` PPV, `27.3%` alert; Stage 2 `AUPRC = 0.596`, `AUROC = 0.914`). Severe $\mathrm{SBP}\ge 160$ mmHg (`AUPRC = 0.080`): direct `1/30` (`3.3%`), Val-R80 (`>=142.0` mmHg) `13/30` (`43.3%` at `6.4%` PPV), Val-Youden-$J$ (`>=131.6` mmHg) `23/30` (`76.7%` at `5.7%` PPV); $\mathrm{SBP}\ge 180$ mmHg: `0/1`.
+- **Upper-Tail Bias Reduction (TBC):** High-SBP ($\ge 140$ mmHg) signed bias reduced from `-16.36` (support mean) and `-12.95` (without TBC) to **`-10.75 mmHg`** (high-SBP MAE `15.32 -> 15.19 mmHg`); $\ge 160$ mmHg bias reduced from `-36.73` to **`-28.39 mmHg`** at `+0.038 mmHg` overall MAE trade-off.
+- **25-Point Joint 2D Stress Grid ($5\times 5$ PPG Dropout $\times$ Gaussian Noise):** Mean BP MAE transitions smoothly from **`7.35 mmHg`** (clean) to **`8.70 mmHg`** (100% PPG dropout) and **`9.49 mmHg`** (100% PPG loss + $\sigma=0.40$ noise; ECG routing weight sustained at `0.603–0.620`).
 
 <p align="center">
   <img src="figures/Fig_08_agreement_and_range_bias.png" alt="Regression Agreement, 3D Error Surface, and Range-Stratified Bias" width="92%"/>
@@ -58,14 +58,18 @@ All neural encoders and guided heads are trained strictly on MIMIC-BP training s
 
 ### 2. Complete Frozen External Validation on VitalDB (177 surgical cases, 17,650 windows)
 
-| System | $k$ | SBP MAE | DBP MAE | Mean MAE | SBP Bias | Accuracy | Stage-2 AUPRC |
+| System | $k$ | SBP MAE | DBP MAE | Mean MAE | SBP / DBP Bias | Accuracy | Stage-2 AUPRC |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Anchor A (raw, frozen) | 0 | 20.56 | 10.08 | 15.32 | +14.36 | 0.156 | --- |
-| **UAQM-MedFuse (cohort-cal, frozen)** | **0** | **15.47** | **10.57** | **13.02** | **-2.54** | **0.690** | **0.165** |
-| UAQM-MedFuse (early-window pers.) | 10 | 20.73 | 10.92 | 15.83 | +8.68 | 0.540 | 0.167 |
-| Support mean (control) | 10 | 20.94 | 11.59 | 16.26 | +7.44 | 0.537 | --- |
+| Anchor A (raw, frozen) | 0 | 20.56 | 10.08 | 15.32 | +14.36 / +0.28 | 0.156 | --- |
+| **UAQM-MedFuse (cohort-cal, frozen)** | **0** | **15.44** | **10.66** | **13.05** | **-3.31 / -5.69** | **0.689** | **0.174** |
+| UAQM-MedFuse (early-window pers.) | 10 | 20.54 | 11.15 | 15.85 | +8.35 / +4.97 | 0.544 | 0.171 |
+| Support mean (control) | 10 | 20.94 | 11.58 | 16.26 | +7.44 / +4.81 | 0.537 | --- |
 
-- **Perioperative Drift & Tracking:** Anesthesia-induced BP drift degrades early-window personalization ($k\ge 1$) for both UAQM-MedFuse and support mean relative to zero-label cohort calibration ($k=0$) and causes disjoint $5+5$ conformal under-coverage (`89.1%/79.6%` at `95%/90%` nominal targets vs. `96.4%/92.2%` on MIMIC-BP). Even under surgical drift, UAQM-MedFuse ($k=10$) tracks fluctuations significantly better than support mean (median within-case $r=0.307$ SBP, $0.327$ DBP; DBP paired cluster-bootstrap gain **`+0.67 mmHg`**, 95% CI `[+0.28, +1.05] mmHg`, $p=0.00011$; mean BP gain **`+0.44 mmHg`**, 95% CI `[+0.04, +0.81] mmHg`).
+- **Perioperative Drift & Tracking:** Anesthesia-induced BP drift degrades early-window personalization ($k\ge 1$) for both UAQM-MedFuse and support mean relative to zero-label cohort calibration ($k=0$) and causes disjoint $5+5$ conformal under-coverage (`89.5%/79.2%` SBP at `95%/90%` nominal targets vs. `96.4%/92.3%` on MIMIC-BP). Even under surgical drift, UAQM-MedFuse ($k=10$) tracks fluctuations diagonally ($r = 0.425/0.562$; median within-case $r = 0.290$ SBP, $0.308$ DBP) and outperforms support mean across all four variability quartiles (mean BP gain **`+0.42 mmHg`**, 95% CI `[+0.02, +0.83] mmHg`; DBP gain **`+0.43 mmHg`**, 95% CI `[+0.07, +0.81] mmHg`; dynamic excursion gain **`+1.28 mmHg`** at $|\Delta\mathrm{SBP}| \ge 20$ mmHg).
+
+<p align="center">
+  <img src="figures/Fig_12_vitaldb_external_complete.png" alt="External Frozen Transfer Validation on VitalDB Surgical Cohort" width="92%"/>
+</p>
 
 ---
 
@@ -88,9 +92,9 @@ UAQM-MedFuse/
 │   ├── generate_mimic_bp_subject_splits.py# Strict 70/15/15 subject-disjoint split generator
 │   └── scan_mimic_bp_inventory.py         # MIMIC-BP dataset integrity and inventory scanner
 ├── scripts/                               # Refactored zero-leakage evaluation, figure & audit suite
-│   ├── common_eval.py                     # Vectorized metrics, paired cluster bootstrap CIs, disjoint 5+5 conformal
+│   ├── common_eval.py                     # Vectorized metrics, Empirical-Bayes Ridge-slope POCR, bootstrap CIs, 5+5 conformal
 │   ├── run_r2_complete_pipeline.py        # End-to-end frozen 5-module MIMIC-BP & VitalDB evaluation
-│   ├── run_r2_diagnostics_and_ablation.py # Progressive/backbone ablations & 25-pt 2D GPU stress grid
+│   ├── run_r2_diagnostics_and_ablation.py # Preloaded-batch ablations & 25-pt 2D GPU stress grid
 │   ├── generate_r2_figures.py             # Non-homogenous 2D + 3D figure generator (Figs. 6-13)
 │   ├── verify_r2_integrity.py             # Automated zero-leakage and result-integrity verification suite
 │   └── README_REPRODUCIBILITY.md          # Detailed zero-leakage reproduction instructions

@@ -245,6 +245,24 @@ def extract_split_bundle(
     return out
 
 
+def build_k0_branch_features(bundle: Dict[str, np.ndarray]) -> np.ndarray:
+    """Multi-branch dual-anchor regression outputs for zero-label (k=0) cohort calibration."""
+    return np.concatenate(
+        [
+            bundle["pred_A"],
+            bundle["pred_B"],
+            bundle["ppg_mu_A"],
+            bundle["ecg_mu_A"],
+            bundle["fused_mu_A"],
+            bundle["ppg_mu_B"],
+            bundle["ecg_mu_B"],
+            bundle["fused_mu_B"],
+            bundle["guided_bp_proxy"],
+        ],
+        axis=1,
+    ).astype(np.float64)
+
+
 def fit_global_linear_prior(y_true: np.ndarray, y_pred: np.ndarray) -> Tuple[Tuple[float, float], Tuple[float, float]]:
     """Cohort-level reference-BP calibration (slope s0, intercept b0) fitted on source val_support."""
     s0, b0 = [], []
@@ -324,8 +342,13 @@ class CompleteUAQMPipeline:
         self.cfg = cfg
         self.prior_A: Tuple[Tuple[float, float], Tuple[float, float]] = ((1.0, 1.0), (0.0, 0.0))
         self.prior_B: Tuple[Tuple[float, float], Tuple[float, float]] = ((1.0, 1.0), (0.0, 0.0))
-        self.shrinkage_tau: float = 1.5
-        self.anchor_weight_B: float = 0.25
+        self.k0_scaler = StandardScaler()
+        self.k0_ridge = Ridge(alpha=2000.0)
+        self.k0_alpha: float = 2000.0
+        self.shrinkage_tau: float = 0.0
+        self.ridge_lambda: Tuple[float, float] = (12.0, 6.0)
+        self.eb_slope_prior: Tuple[float, float] = (1.0, 0.5)
+        self.anchor_weight_B: float = 0.35
         self.guided_temp: float = 1.0
         self.meta_scaler = StandardScaler()
         self.meta_clf = LogisticRegression(C=0.25, max_iter=500, class_weight="balanced")
@@ -352,18 +375,37 @@ class CompleteUAQMPipeline:
         k: int,
         mode: str = "shrinkage_affine",
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        cal_A = personalize_predictions(
-            sup_bundle["y_true"], sup_bundle["pred_A"], sup_bundle["subject_ids"], sup_bundle["seg_indices"],
-            qry_bundle["pred_A"], qry_bundle["subject_ids"], k=k, mode=mode,
-            shrinkage_tau=self.shrinkage_tau, slope_prior=self.prior_A[0], intercept_prior=self.prior_A[1],
-        )
-        cal_B = personalize_predictions(
-            sup_bundle["y_true"], sup_bundle["pred_B"], sup_bundle["subject_ids"], sup_bundle["seg_indices"],
-            qry_bundle["pred_B"], qry_bundle["subject_ids"], k=k, mode=mode,
-            shrinkage_tau=self.shrinkage_tau, slope_prior=self.prior_B[0], intercept_prior=self.prior_B[1],
-        )
-        # Also calibrate branch proposals consistently for upper-tail quantile q_i^tau
-        # Apply same per-subject shift derived from (cal_A - pred_A) to branch means
+        if k == 0 or mode == "none":
+            # Multi-branch cohort-level reference-BP calibration (zero target labels)
+            k0_bp = self.k0_ridge.predict(self.k0_scaler.transform(build_k0_branch_features(qry_bundle))).astype(np.float32)
+            cal_A = personalize_predictions(
+                sup_bundle["y_true"], sup_bundle["pred_A"], sup_bundle["subject_ids"], sup_bundle["seg_indices"],
+                qry_bundle["pred_A"], qry_bundle["subject_ids"], k=0, mode="none",
+                slope_prior=self.prior_A[0], intercept_prior=self.prior_A[1],
+            )
+            cal_B = personalize_predictions(
+                sup_bundle["y_true"], sup_bundle["pred_B"], sup_bundle["subject_ids"], sup_bundle["seg_indices"],
+                qry_bundle["pred_B"], qry_bundle["subject_ids"], k=0, mode="none",
+                slope_prior=self.prior_B[0], intercept_prior=self.prior_B[1],
+            )
+            # Blend cohort-calibrated anchors centered cleanly on multi-branch k=0 Ridge output
+            delta_ab = 0.5 * (cal_B - cal_A)
+            cal_A = (k0_bp - self.anchor_weight_B * delta_ab).astype(np.float32)
+            cal_B = (k0_bp + (1.0 - self.anchor_weight_B) * delta_ab).astype(np.float32)
+        else:
+            cal_A = personalize_predictions(
+                sup_bundle["y_true"], sup_bundle["pred_A"], sup_bundle["subject_ids"], sup_bundle["seg_indices"],
+                qry_bundle["pred_A"], qry_bundle["subject_ids"], k=k, mode=mode,
+                shrinkage_tau=self.shrinkage_tau, slope_prior=self.prior_A[0], intercept_prior=self.prior_A[1],
+                ridge_lambda=self.ridge_lambda, eb_slope_prior=self.eb_slope_prior,
+            )
+            cal_B = personalize_predictions(
+                sup_bundle["y_true"], sup_bundle["pred_B"], sup_bundle["subject_ids"], sup_bundle["seg_indices"],
+                qry_bundle["pred_B"], qry_bundle["subject_ids"], k=k, mode=mode,
+                shrinkage_tau=self.shrinkage_tau, slope_prior=self.prior_B[0], intercept_prior=self.prior_B[1],
+                ridge_lambda=self.ridge_lambda, eb_slope_prior=self.eb_slope_prior,
+            )
+        # Apply same per-subject shift derived from (cal_A - pred_A) to branch means for q_tau
         shift_A = cal_A - qry_bundle["pred_A"]
         shift_B = cal_B - qry_bundle["pred_B"]
         proposals = np.stack(
@@ -464,25 +506,50 @@ class CompleteUAQMPipeline:
         # 1. Global cohort-level reference-BP calibration priors (zero target labels)
         self.prior_A = fit_global_linear_prior(val_sup["y_true"], val_sup["pred_A"])
         self.prior_B = fit_global_linear_prior(val_sup["y_true"], val_sup["pred_B"])
+        xk0_sup = self.k0_scaler.fit_transform(build_k0_branch_features(val_sup))
+        xk0_qry = self.k0_scaler.transform(build_k0_branch_features(val_qry))
+        best_k0 = (float("inf"), 2000.0, None)
+        for alpha in (500.0, 1000.0, 2000.0, 5000.0, 15000.0):
+            cand = Ridge(alpha=alpha).fit(xk0_sup, val_sup["y_true"].astype(np.float64))
+            pred_k0 = cand.predict(xk0_qry)
+            mae_k0 = regression_summary(val_qry["y_true"], pred_k0)["mae_mean"]
+            if mae_k0 < best_k0[0]:
+                best_k0 = (mae_k0, alpha, cand)
+        self.k0_alpha, self.k0_ridge = best_k0[1], best_k0[2]
 
         # 2. Temperature scaling for guided classification head on val_support
         self.guided_temp = fit_temperature_scaling(val_sup["guided_logits"], val_sup["y_cls"])
 
-        # 3. Select shrinkage_tau & anchor_weight_B on val_query (k=10 personalization)
-        best_reg = (float("inf"), 1.5, 0.25)
-        for tau in (0.0, 0.5, 1.0, 1.5, 2.5, 4.0):
+        # 3. Select EB-Ridge slope regularization, slope prior, shrinkage_tau & anchor_weight_B strictly on val_query
+        best_sbp = (float("inf"), 12.0, 1.0)
+        best_dbp = (float("inf"), 6.0, 0.5)
+        for sp_val in (0.25, 0.50, 0.75, 1.00):
+            for lam_val in (3.0, 6.0, 12.0, 25.0):
+                self.eb_slope_prior = (sp_val, sp_val)
+                self.ridge_lambda = (lam_val, lam_val)
+                self.shrinkage_tau = 0.0
+                cA, cB, _, _ = self._calibrate_anchors(val_sup, val_qry, k=10, mode="shrinkage_affine")
+                blend = 0.65 * cA + 0.35 * cB
+                reg = regression_summary(val_qry["y_true"], blend)
+                if reg["mae_sbp"] < best_sbp[0]:
+                    best_sbp = (reg["mae_sbp"], lam_val, sp_val)
+                if reg["mae_dbp"] < best_dbp[0]:
+                    best_dbp = (reg["mae_dbp"], lam_val, sp_val)
+        self.ridge_lambda = (best_sbp[1], best_dbp[1])
+        self.eb_slope_prior = (best_sbp[2], best_dbp[2])
+
+        best_reg = (float("inf"), 0.0, 0.35)
+        for tau in (0.0, 0.5, 1.0, 2.0):
             self.shrinkage_tau = tau
             cA, cB, _, _ = self._calibrate_anchors(val_sup, val_qry, k=10, mode="shrinkage_affine")
-            for wB in (0.0, 0.15, 0.25, 0.35, 0.50):
+            for wB in (0.0, 0.20, 0.35, 0.50):
                 blend = (1.0 - wB) * cA + wB * cB
                 mae = regression_summary(val_qry["y_true"], blend)["mae_mean"]
                 if mae < best_reg[0]:
                     best_reg = (mae, tau, wB)
         _, self.shrinkage_tau, self.anchor_weight_B = best_reg
 
-        # 4. Fit meta-classifier (ADBF) and meta-residual regressor (TBC) on val_support
-        # Use leave-one-out / k=0 cohort-calibrated val_support so residuals are realistic!
-        # Specifically, split val_support (10 per subj): first 5 personalize last 5, and vice-versa (2-fold within val_support)
+        # 4. Fit meta-classifier (ADBF) and meta-residual regressor (TBC) on val_support (2-fold k=5 EB-Ridge)
         sup_cal_A = np.zeros_like(val_sup["pred_A"])
         sup_cal_B = np.zeros_like(val_sup["pred_B"])
         sids = val_sup["subject_ids"]
@@ -499,11 +566,13 @@ class CompleteUAQMPipeline:
                 val_sup["y_true"][fit_m], val_sup["pred_A"][fit_m], sids[fit_m], segs[fit_m],
                 val_sup["pred_A"][eval_m], sids[eval_m], k=5, mode="shrinkage_affine",
                 shrinkage_tau=self.shrinkage_tau, slope_prior=self.prior_A[0], intercept_prior=self.prior_A[1],
+                ridge_lambda=self.ridge_lambda, eb_slope_prior=self.eb_slope_prior,
             )
             sup_cal_B[eval_m] = personalize_predictions(
                 val_sup["y_true"][fit_m], val_sup["pred_B"][fit_m], sids[fit_m], segs[fit_m],
                 val_sup["pred_B"][eval_m], sids[eval_m], k=5, mode="shrinkage_affine",
                 shrinkage_tau=self.shrinkage_tau, slope_prior=self.prior_B[0], intercept_prior=self.prior_B[1],
+                ridge_lambda=self.ridge_lambda, eb_slope_prior=self.eb_slope_prior,
             )
         sup_unc = (
             (1.0 - self.anchor_weight_B) * val_sup["unc_A"]
@@ -620,7 +689,10 @@ class CompleteUAQMPipeline:
             "fit_seconds": round(time.time() - t0, 2),
             "prior_A": {"slope": list(self.prior_A[0]), "intercept": list(self.prior_A[1])},
             "prior_B": {"slope": list(self.prior_B[0]), "intercept": list(self.prior_B[1])},
+            "k0_ridge_alpha": self.k0_alpha,
             "shrinkage_tau": self.shrinkage_tau,
+            "ridge_lambda": list(self.ridge_lambda),
+            "eb_slope_prior": list(self.eb_slope_prior),
             "anchor_weight_B": self.anchor_weight_B,
             "guided_temp": self.guided_temp,
             "beta_weights": self.beta_weights.tolist(),

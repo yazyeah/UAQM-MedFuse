@@ -36,7 +36,7 @@
 };
 \node[vcream, vdashed, minimum width=4.35cm, font=\rmfamily\small] (monoShift) at (4.80, 3.60) {%
   \textbf{2. Monotone Range Shift} \badgeVal \\
-  \textit{$\boldsymbol{\delta}_i^{\mathrm{mono}}(s_i^{\mathrm{hi}})$,\; $\eta\!=\!(8,0)$}%
+  \textit{$\boldsymbol{\delta}_i^{\mathrm{mono}}(s_i^{\mathrm{hi}})$,\; $\eta\!=\!(8.0,1.5)$}%
 };
 \node[vrose, vdashed, minimum width=4.35cm, font=\rmfamily\small] (tailDebias) at (4.80, 1.35) {%
   \textbf{3. Upper-Tail Debias} \badgeVal \\
@@ -80,14 +80,14 @@
 \node[vmint, vdashed, minimum width=5.65cm, font=\rmfamily\footnotesize] (valGuard) at (15.85, 5.85) {%
   \textbf{\small Validation-Constrained Selection Gate} \badgeVal \\
   \textit{Accept $(\rho, \boldsymbol{\eta}_{\mathrm{mono}}, \boldsymbol{\kappa})$ on MIMIC-BP val iff:} \\
-  \textit{$\Delta\mathrm{MAE}_{\mathrm{val}}\!\le\!+0.08$\,mmHg ($+0.029$ test) \textbf{\&} High-SBP bias $\downarrow$}%
+  \textit{$\Delta\mathrm{MAE}_{\mathrm{val}}\!\le\!+0.08$\,mmHg ($+0.038$ test) \textbf{\&} High-SBP bias $\downarrow$}%
 };
 
 % Embedded real MIMIC-BP range-bias dumbbell shift chart
 \node[vplotbox, inner sep=2.5pt] (biasPlot) at (15.85, 2.30) {%
   \includegraphics[width=5.80cm,height=3.05cm,keepaspectratio]{assets/mini_tbc_range_bias.pdf}%
 };
-\node[vsub, below=2pt of biasPlot] {\textit{MIMIC-BP test bias: $\ge\!140$ ($-14.1\!\to\!-12.1$), $\ge\!160$ ($-36.7\!\to\!-30.4$)\,mmHg}};
+\node[vsub, below=2pt of biasPlot] {\textit{MIMIC-BP test bias: $\ge\!140$ ($-13.0\!\to\!-10.7$), $\ge\!160$ ($-36.7\!\to\!-28.4$)\,mmHg}};
 
 % Clean orthogonal connection yFinal -> valGuard & top guard feedback
 \draw[varrow] (yFinal.east) -- (12.00, 1.35) |- (valGuard.west);

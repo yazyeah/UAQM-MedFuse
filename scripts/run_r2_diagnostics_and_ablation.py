@@ -22,6 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"
 OUT_ROOT = Path(os.environ.get("UAQM_RESULTS_DIR", str(REPO_ROOT / "results")))
 DIAG_DIR = OUT_ROOT / "diagnostics"
+OUTPUT_ROOT = Path(os.environ.get("UAQM_OUTPUT_ROOT", str(REPO_ROOT / "outputs")))
 
 sys.path.insert(0, str(SRC_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -49,6 +50,11 @@ from common_eval import (
     write_csv,
     write_json,
 )
+
+
+def preload_batches(loader: DataLoader) -> List[dict]:
+    """Load and filter a fixed evaluation DataLoader into RAM once (~45 MB) to avoid repeated disk/CPU filtering."""
+    return [batch for batch in loader]
 
 
 @torch.no_grad()
@@ -97,6 +103,8 @@ def eval_single_backbone_conditions(
     qry_loader: DataLoader,
     cfg,
     device: str,
+    ridge_lambda=(12.0, 6.0),
+    eb_slope_prior=(1.0, 0.5),
 ) -> List[dict]:
     """Evaluate a from-scratch strict backbone across clean and degraded conditions."""
     model_cls = make_model_class(quality_on, credibility_on)
@@ -142,7 +150,8 @@ def eval_single_backbone_conditions(
     for cond_name, dm, mp, ns in conditions:
         qry_yt, qry_yp, qry_sids, _ = run_pass(qry_loader, dm, mp, ns)
         cal_yp = personalize_predictions(
-            sup_yt, sup_yp, sup_sids, sup_segs, qry_yp, qry_sids, k=10, mode="affine"
+            sup_yt, sup_yp, sup_sids, sup_segs, qry_yp, qry_sids, k=10, mode="shrinkage_affine",
+            shrinkage_tau=0.0, ridge_lambda=ridge_lambda, eb_slope_prior=eb_slope_prior,
         )
         reg_raw = regression_summary(qry_yt, qry_yp)
         reg_cal = regression_summary(qry_yt, cal_yp)
@@ -189,6 +198,12 @@ def main():
     test_sup = extract_split_bundle("mimic_test_support", sup_loader, opt_model, dual_model, head_model, head_state, cfg, device)
     test_qry = extract_split_bundle("mimic_test_query", qry_loader, opt_model, dual_model, head_model, head_state, cfg, device)
 
+    # Preload clean evaluation batches once into RAM so repeated stress & ablation passes stay GPU-bound (~10x faster)
+    t_pre = time.time()
+    sup_batches = preload_batches(sup_loader)
+    qry_batches = preload_batches(qry_loader)
+    print(f"[diag] Preloaded {len(sup_batches)} support + {len(qry_batches)} query batches in {time.time() - t_pre:.1f}s", flush=True)
+
     pipeline = CompleteUAQMPipeline(cfg)
     pipeline.fit_on_source_validation(val_sup, val_qry)
 
@@ -198,7 +213,7 @@ def main():
         for mp in (0.00, 0.25, 0.50, 0.75, 1.00):
             for ns in (0.00, 0.10, 0.20, 0.30, 0.40):
                 met = eval_pipeline_under_perturbation(
-                    qry_loader, opt_model, dual_model, head_model, head_state,
+                    qry_batches, opt_model, dual_model, head_model, head_state,
                     pipeline, test_sup, cfg, device,
                     drop_modality="ppg" if mp > 0 else None, missing_prob=mp, noise_std=ns,
                 )
@@ -224,11 +239,13 @@ def main():
     )
     opt_aff = personalize_predictions(
         test_sup["y_true"], test_sup["pred_A"], test_sup["subject_ids"], test_sup["seg_indices"],
-        test_qry["pred_A"], sids, k=10, mode="affine",
+        test_qry["pred_A"], sids, k=10, mode="shrinkage_affine",
+        shrinkage_tau=pipeline.shrinkage_tau, ridge_lambda=pipeline.ridge_lambda, eb_slope_prior=pipeline.eb_slope_prior,
     )
     dual_aff = personalize_predictions(
         test_sup["y_true"], test_sup["pred_B"], test_sup["subject_ids"], test_sup["seg_indices"],
-        test_qry["pred_B"], sids, k=10, mode="affine",
+        test_qry["pred_B"], sids, k=10, mode="shrinkage_affine",
+        shrinkage_tau=pipeline.shrinkage_tau, ridge_lambda=pipeline.ridge_lambda, eb_slope_prior=pipeline.eb_slope_prior,
     )
     full_res = pipeline.predict(test_sup, test_qry, k=10, mode="shrinkage_affine")
 
@@ -326,7 +343,7 @@ def main():
     for mod in ("ppg", "ecg"):
         for mp in (0.00, 0.25, 0.50, 0.75, 1.00):
             met = eval_pipeline_under_perturbation(
-                qry_loader, opt_model, dual_model, head_model, head_state,
+                qry_batches, opt_model, dual_model, head_model, head_state,
                 pipeline, test_sup, cfg, device, drop_modality=mod, missing_prob=mp, noise_std=0.0,
             )
             miss_rows.append({"modality": mod, "missing_prob": mp, **met})
@@ -335,7 +352,7 @@ def main():
     noise_rows = []
     for ns in (0.00, 0.05, 0.10, 0.20, 0.30, 0.40):
         met = eval_pipeline_under_perturbation(
-            qry_loader, opt_model, dual_model, head_model, head_state,
+            qry_batches, opt_model, dual_model, head_model, head_state,
             pipeline, test_sup, cfg, device, drop_modality=None, missing_prob=0.0, noise_std=ns,
         )
         noise_rows.append({"noise_std": ns, **met})
@@ -345,13 +362,16 @@ def main():
     print("[diag] Evaluating from-scratch strict backbone architectural ablation...", flush=True)
     arch_rows: List[dict] = []
     backbones = [
-        ("q0_u0 (Uniform Router + Equal Cred)", False, False, Path(os.environ.get("UAQM_OUTPUT_ROOT", str(REPO_ROOT / "outputs"))) / "bspc_revision_factorial_q0_u0_seed42" / "best_model.pt"),
-        ("q1_u0 (QESF Sparse Routing + Equal Cred)", True, False, Path(os.environ.get("UAQM_OUTPUT_ROOT", str(REPO_ROOT / "outputs"))) / "bspc_revision_factorial_q1_u0_seed42" / "best_model.pt"),
-        ("q1_u1 (Full QESF + Learned URC Cred)", True, True, Path(os.environ.get("UAQM_OUTPUT_ROOT", str(REPO_ROOT / "outputs"))) / rt.OPT_NAME / "best_model.pt"),
+        ("q0_u0 (Uniform Router + Equal Cred)", False, False, OUTPUT_ROOT / "bspc_revision_factorial_q0_u0_seed42" / "best_model.pt"),
+        ("q1_u0 (QESF Sparse Routing + Equal Cred)", True, False, OUTPUT_ROOT / "bspc_revision_factorial_q1_u0_seed42" / "best_model.pt"),
+        ("q1_u1 (Full QESF + Learned URC Cred)", True, True, OUTPUT_ROOT / rt.OPT_NAME / "best_model.pt"),
     ]
     for v_name, q_on, u_on, ckpt in backbones:
         if ckpt.exists():
-            arch_rows.extend(eval_single_backbone_conditions(v_name, q_on, u_on, ckpt, sup_loader, qry_loader, cfg, device))
+            arch_rows.extend(eval_single_backbone_conditions(
+                v_name, q_on, u_on, ckpt, sup_batches, qry_batches, cfg, device,
+                ridge_lambda=pipeline.ridge_lambda, eb_slope_prior=pipeline.eb_slope_prior,
+            ))
     write_csv(DIAG_DIR / "strict_backbone_arch_ablation.csv", arch_rows)
 
     # 6. Export one clean, representative synchronized 10-second MIMIC-BP PPG+ECG segment for TikZ Figure 1

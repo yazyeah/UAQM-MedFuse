@@ -490,11 +490,12 @@ def make_fig07_support_budget_and_tracking() -> None:
     ax.plot(sm["k"], sm["mae_sbp"], "s--", color=C_CORAL, lw=1.35, label="Supp. mean SBP")
     ax.plot(li["k"], li["mae_sbp"], "^:", color=C_SLATE, lw=1.05, label="Last-idx SBP")
     ax.scatter([0], [raw_opt["mae_sbp"]], marker="X", s=46, color=C_CRIMSON, zorder=6, label="Raw anchor (k=0)")
+    delta_k0 = float(ua.iloc[0]["mae_sbp"] - raw_opt["mae_sbp"])
     ax.annotate(
-        "", xy=(0.0, 14.9), xytext=(0.0, 20.5),
+        "", xy=(0.0, float(ua.iloc[0]["mae_sbp"]) + 0.4), xytext=(0.0, float(raw_opt["mae_sbp"]) - 0.5),
         arrowprops=dict(arrowstyle="->", color=C_CRIMSON, lw=1.0, ls="--"),
     )
-    ax.text(0.35, 17.7, "−6.65\ncohort cal.", fontsize=6.0, color=C_CRIMSON, fontweight="bold", va="center")
+    ax.text(0.35, 0.5 * (float(ua.iloc[0]["mae_sbp"]) + float(raw_opt["mae_sbp"])), f"{delta_k0:+.2f}\ncohort cal.", fontsize=6.0, color=C_CRIMSON, fontweight="bold", va="center")
 
     ax.fill_between(ua["k"], ua["mae_dbp_ci_low"], ua["mae_dbp_ci_high"], color=C_TEAL, alpha=0.12)
     ax.plot(ua["k"], ua["mae_dbp"], "o-", color=C_TEAL, lw=1.45, ms=3.6, label="UAQM DBP")
@@ -866,7 +867,7 @@ def make_fig09_classification_pr_screening() -> None:
         elif op == "val_recall_80":
             ax_3d.text(xa + 1.0, yr + 1.0, zp + 11.5, f"R80 ({yr:.0f}%)", fontsize=5.7, fontweight="bold", color=col, ha="center")
         elif op == "val_recall_85":
-            ax_3d.text(xa + 5.5, yr + 5.0, zp + 10.5, f"R85 ({yr:.1f}%)", fontsize=5.7, fontweight="bold", color=col, ha="left")
+            ax_3d.text(xa + 1.5, yr + 2.0, zp + 10.5, f"R85 ({yr:.1f}%)", fontsize=5.6, fontweight="bold", color=col, ha="center")
 
     ax_3d.set_xlim(0, 45)
     ax_3d.set_ylim(20, 96)
@@ -994,11 +995,11 @@ def make_fig10_uncertainty_and_conformal() -> None:
     # Pin 95% nominal endpoints cleanly
     m95 = cf_m.iloc[-1]
     v95 = cf_v.iloc[-1]
-    ax.annotate("95% nom.\n(65.3 mmHg)", xy=(m95["sbp_mean_width"], m95["sbp_coverage"] * 100),
-                xytext=(50, 96.8), fontsize=5.8, color=C_NAVY, fontweight="bold",
+    ax.annotate(f"95% nom.\n({m95['sbp_mean_width']:.1f} mmHg)", xy=(m95["sbp_mean_width"], m95["sbp_coverage"] * 100),
+                xytext=(40.5, 96.4), fontsize=5.7, color=C_NAVY, fontweight="bold",
                 arrowprops=dict(arrowstyle="->", color=C_NAVY, lw=0.75))
-    ax.annotate("95% nom.\n(95.4 mmHg)", xy=(v95["sbp_mean_width"], v95["sbp_coverage"] * 100),
-                xytext=(69.0, 74.5), fontsize=5.8, color=C_CRIMSON, fontweight="bold",
+    ax.annotate(f"95% nom.\n({v95['sbp_mean_width']:.1f} mmHg)", xy=(v95["sbp_mean_width"], v95["sbp_coverage"] * 100),
+                xytext=(69.0, 74.5), fontsize=5.7, color=C_CRIMSON, fontweight="bold",
                 arrowprops=dict(arrowstyle="->", color=C_CRIMSON, lw=0.75))
     ax.set_xlabel("Mean 5+5 interval width (mmHg)")
     ax.set_ylabel("Empirical coverage (%)")
@@ -1163,8 +1164,9 @@ def make_fig12_vitaldb_external() -> None:
     ax.plot(ua["k"], ua["mae_sbp"], "o-", color=C_NAVY, lw=1.65, label="UAQM SBP")
     ax.plot(sm["k"], sm["mae_sbp"], "s--", color=C_CORAL, lw=1.35, label="Supp. mean SBP")
     ax.scatter([0], [raw_o["mae_sbp"]], marker="X", s=46, color=C_CRIMSON, zorder=6, label="Raw anchor (k=0)")
-    ax.scatter([0], [ua.iloc[0]["mae_sbp"]], marker="*", s=95, color=C_TEAL, edgecolor=C_INK, lw=0.5, zorder=7)
-    ax.annotate("Zero-shot\n15.47", xy=(0.1, 15.47), xytext=(1.6, 13.7),
+    k0_sbp = float(ua.iloc[0]["mae_sbp"])
+    ax.scatter([0], [k0_sbp], marker="*", s=95, color=C_TEAL, edgecolor=C_INK, lw=0.5, zorder=7)
+    ax.annotate(f"Zero-shot\n{k0_sbp:.2f}", xy=(0.1, k0_sbp), xytext=(1.6, 13.7),
                 fontsize=6.1, fontweight="bold", color=C_TEAL,
                 arrowprops=dict(arrowstyle="->", color=C_TEAL, lw=0.85))
     ax.plot(ua["k"], ua["mae_dbp"], "o-", color=C_TEAL, lw=1.45, ms=3.6, label="UAQM DBP")
@@ -1177,30 +1179,37 @@ def make_fig12_vitaldb_external() -> None:
     ax.legend(loc="center right", bbox_to_anchor=(0.99, 0.49), fontsize=5.4, handlelength=1.25)
     add_panel_tag(ax, "(a)")
 
-    # (b) Zero-shot Cohort-Calibrated (k=0) Hexbin + 2D KDE Contours (17,650 windows)
+    # (b) Personalized (k=10) Diagonal Transfer Agreement vs Zero-Shot (k=0) Shrinkage Curve
     ax = fig.add_subplot(gs[1])
     yt = v_npz["y_true"][:, 0]
+    yp10 = v_npz["uaqm_k10_pred"][:, 0]
     yp0 = v_npz["uaqm_k0_pred"][:, 0]
-    ax.hexbin(yt, yp0, gridsize=34, cmap="YlOrBr", mincnt=1, bins="log", linewidths=0.1)
+    ax.hexbin(yt, yp10, gridsize=34, cmap="YlGnBu", mincnt=1, bins="log", linewidths=0.1, extent=[62, 188, 62, 188])
     rng = np.random.default_rng(19)
-    idx = rng.choice(len(yt), size=5000, replace=False)
-    xg = np.linspace(65, 185, 65)
-    yg = np.linspace(65, 185, 65)
-    XX, YY = np.meshgrid(xg, yg)
-    z_kde = gaussian_kde(np.vstack([yt[idx], yp0[idx]]))(np.vstack([XX.ravel(), YY.ravel()])).reshape(XX.shape)
-    ax.contour(XX, YY, z_kde, levels=np.linspace(z_kde.max() * 0.18, z_kde.max() * 0.88, 4),
-               colors=[C_NAVY], linewidths=0.75, alpha=0.82)
-    ax.plot([62, 188], [62, 188], "--", color=C_INK, lw=1.05)
-    mae0 = np.mean(np.abs(yp0 - yt))
-    bias0 = np.mean(yp0 - yt)
-    r0 = np.corrcoef(yt, yp0)[0, 1]
+    # Binned median curves: k=10 (coral diagonal + drift) vs k=0 (teal zero-shot flat shrinkage)
+    edges = np.linspace(75, 165, 10)
+    bx, med10, med0 = [], [], []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        m = (yt >= lo) & (yt < hi)
+        if m.sum() >= 30:
+            bx.append(np.median(yt[m]))
+            med10.append(np.median(yp10[m]))
+            med0.append(np.median(yp0[m]))
+    ax.plot([62, 188], [62, 188], "--", color=C_INK, lw=1.05, label="Identity (y=x)")
+    ax.plot(bx, med10, "o-", color=C_CORAL, lw=1.6, ms=3.2, label="k=10 median (+drift)")
+    ax.plot(bx, med0, "s-", color=C_TEAL, lw=1.45, ms=3.0, label="k=0 zero-shot")
+    mae10 = float(np.mean(np.abs(yp10 - yt)))
+    bias10 = float(np.mean(yp10 - yt))
+    r10 = float(np.corrcoef(yt, yp10)[0, 1])
+    r0 = float(np.corrcoef(yt, yp0)[0, 1])
     ax.text(
-        0.04, 0.94, f"k=0 Cohort-cal\nMAE = {mae0:.2f} mmHg\nBias = {bias0:+.2f} | r = {r0:.3f}",
-        transform=ax.transAxes, fontsize=6.3, va="top",
-        bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#CFD8DC", alpha=0.94),
+        0.04, 0.96, f"k=10: r={r10:.2f}, bias={bias10:+.1f}\nk=0:  r={r0:.2f} (flat prior)",
+        transform=ax.transAxes, fontsize=5.8, va="top",
+        bbox=dict(boxstyle="round,pad=0.20", fc="white", ec="#CFD8DC", alpha=0.94),
     )
+    ax.legend(loc="lower right", fontsize=5.2, handlelength=1.2, framealpha=0.93)
     ax.set_xlabel("VitalDB ART ref. SBP (mmHg)")
-    ax.set_ylabel("Zero-shot est. SBP (mmHg)")
+    ax.set_ylabel("Estimated SBP (mmHg)")
     ax.set_xlim(62, 188)
     ax.set_ylim(62, 188)
     add_panel_tag(ax, "(b)")
@@ -1209,8 +1218,10 @@ def make_fig12_vitaldb_external() -> None:
     ax = fig.add_subplot(gs[2])
     r_sbp = v_subj["within_r_sbp"].dropna().values
     r_dbp = v_subj["within_r_dbp"].dropna().values
+    pct_s = 100.0 * float((v_subj["gain_sbp"] > 0).mean())
+    pct_d = 100.0 * float((v_subj["gain_dbp"] > 0).mean())
     ax.axvline(0.0, color=C_CRIMSON, ls=":", lw=1.0, zorder=1)
-    ax.text(0.02, 0.42, "Supp. mean\n(r=0)", fontsize=5.8, color=C_CRIMSON, fontweight="bold")
+    ax.text(-0.04, 0.44, "Supp. mean\n(r=0)", fontsize=5.7, color=C_CRIMSON, fontweight="bold", ha="right", va="center")
 
     # Top lobe = SBP (y=0 upward), Bottom lobe = DBP (y=0 downward)
     draw_half_violin(ax, r_sbp, pos=0.08, color=C_NAVY, side="top", width=0.78, alpha=0.35, y_clip=(-0.65, 0.95), orientation="horizontal")
@@ -1221,8 +1232,8 @@ def make_fig12_vitaldb_external() -> None:
     med_s, med_d = np.median(r_sbp), np.median(r_dbp)
     ax.plot([med_s, med_s], [0.08, 0.72], color=C_NAVY, ls="--", lw=1.4)
     ax.plot([med_d, med_d], [-0.08, -0.72], color=C_TEAL, ls="--", lw=1.4)
-    ax.text(-0.61, 0.86, f"SBP med = {med_s:.2f}\n(60.5% > sm)", fontsize=6.1, color=C_NAVY, fontweight="bold", va="top", ha="left")
-    ax.text(-0.61, -0.86, f"DBP med = {med_d:.2f}\n(64.4% > sm)", fontsize=6.1, color=C_TEAL, fontweight="bold", va="bottom", ha="left")
+    ax.text(-0.61, 0.86, f"SBP med = {med_s:.2f}\n({pct_s:.1f}% > sm)", fontsize=6.1, color=C_NAVY, fontweight="bold", va="top", ha="left")
+    ax.text(-0.61, -0.86, f"DBP med = {med_d:.2f}\n({pct_d:.1f}% > sm)", fontsize=6.1, color=C_TEAL, fontweight="bold", va="bottom", ha="left")
 
     ax.set_xlabel(r"Within-case Pearson $r$ (177 cases)")
     ax.set_yticks([0.45, -0.45])
@@ -1265,20 +1276,25 @@ def make_fig13_ablation_and_router() -> None:
     l1 = ax.plot(xs, hi_bias, "o-", color=C_NAVY, lw=1.8, ms=5.0, label="High-SBP bias (mmHg)")
     l2 = ax2.plot(xs, s2_rec, "D--", color=C_CRIMSON, lw=1.7, ms=4.6, label="Stage-2 Recall (%)")
     for xi, hb in zip(xs, hi_bias):
-        if xi == 3:
-            ax.text(xi - 0.04, hb + 0.30, f"{hb:.1f}", ha="center", va="bottom", fontsize=6.1, color=C_NAVY, fontweight="bold")
+        if xi in (1, 3):
+            ax.text(xi - (0.04 if xi == 3 else 0.0), hb + 0.34, f"{hb:.1f}", ha="center", va="bottom", fontsize=6.1, color=C_NAVY, fontweight="bold")
         else:
             ax.text(xi, hb - 0.42, f"{hb:.1f}", ha="center", va="top", fontsize=6.1, color=C_NAVY, fontweight="bold")
     for xi, sr in zip(xs, s2_rec):
-        if xi == 3:
-            ax2.text(xi - 0.05, sr - 2.0, f"{sr:.1f}%", ha="center", va="top", fontsize=6.1, color=C_CRIMSON, fontweight="bold")
+        if xi in (1, 3):
+            ax2.text(xi - (0.05 if xi == 3 else 0.0), sr - 1.9, f"{sr:.1f}%", ha="center", va="top", fontsize=6.1, color=C_CRIMSON, fontweight="bold")
         elif xi == 0:
-            ax2.text(xi + 0.16, sr + 1.5, f"{sr:.1f}%", ha="left", va="bottom", fontsize=6.1, color=C_CRIMSON, fontweight="bold")
+            ax2.text(xi + 0.14, sr - 1.3, f"{sr:.1f}%", ha="left", va="top", fontsize=6.1, color=C_CRIMSON, fontweight="bold")
         else:
             ax2.text(xi, sr + 1.5, f"{sr:.1f}%", ha="center", va="bottom", fontsize=6.1, color=C_CRIMSON, fontweight="bold")
 
-    ax.annotate("+2.0 mmHg", xy=(3, hi_bias[3]), xytext=(2.05, -11.35), fontsize=5.9, color=C_NAVY, fontweight="bold")
-    ax2.annotate("+12.2 pp", xy=(2, s2_rec[2]), xytext=(0.95, 51.8), fontsize=5.9, color=C_CRIMSON, fontweight="bold")
+    ax.annotate(
+        f"+{hi_bias[3] - hi_bias[2]:.1f} mmHg",
+        xy=(2.76, -11.25), xytext=(1.78, -9.92),
+        fontsize=5.8, color=C_NAVY, fontweight="bold",
+        arrowprops=dict(arrowstyle="->", color=C_NAVY, lw=0.75, shrinkA=1, shrinkB=2),
+    )
+    ax2.annotate(f"+{s2_rec[2] - s2_rec[1]:.1f} pp", xy=(2, s2_rec[2]), xytext=(0.95, s2_rec[2] + 2.4), fontsize=5.8, color=C_CRIMSON, fontweight="bold")
 
     ax.set_xticks(xs)
     ax.set_xticklabels([s[1] for s in stages], fontsize=6.5)
@@ -1286,7 +1302,7 @@ def make_fig13_ablation_and_router() -> None:
     ax2.set_ylabel("Stage-2 Recall (%)", color=C_CRIMSON)
     ax.tick_params(axis="y", colors=C_NAVY)
     ax2.tick_params(axis="y", colors=C_CRIMSON)
-    ax.set_ylim(-18.2, -10.5)
+    ax.set_ylim(-18.2, -9.2)
     ax2.set_ylim(28, 60)
     ax2.grid(False)
     lines = l1 + l2
@@ -1318,7 +1334,7 @@ def make_fig13_ablation_and_router() -> None:
     ax.set_yticklabels(c_lbls, fontsize=6.9)
     ax.invert_yaxis()
     ax.set_xlabel("Mean BP MAE (mmHg, k=10)")
-    ax.set_xlim(7.2, 9.55)
+    ax.set_xlim(6.95, 9.45)
     ax.grid(axis="y", visible=False)
     ax.legend(loc="upper right", fontsize=5.8, handletextpad=0.3)
     add_panel_tag(ax, "(b)")

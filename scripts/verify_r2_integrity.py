@@ -137,8 +137,8 @@ def check_manuscript(audit: AuditTracker, master: dict, mimic_budget: pd.DataFra
     body = body_match.group(1) if body_match else tex
     body_no_comments = "\n".join(re.sub(r"(?<!\\)%.*$", "", line) for line in body.splitlines())
 
-    # 1. Zero legacy 5.69 mmHg (word boundary avoids matching legitimate 15.69)
-    audit.check(re.search(r"(?<!\d)5\.69\b", body_no_comments) is None, "Zero legacy '5.69' R1 number in manuscript")
+    # 1. Zero legacy 5.69 mmHg (negative lookbehind avoids matching legitimate -5.69 VitalDB DBP bias or 15.69)
+    audit.check(re.search(r"(?<![\d-])5\.69\b", body_no_comments) is None, "Zero legacy '5.69' R1 number in manuscript")
 
     # 2. Zero script / function / code identifiers in prose
     forbidden_code_tokens = [

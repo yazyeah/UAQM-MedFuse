@@ -72,7 +72,7 @@
 
 \node[vcream, vdashed, minimum width=4.65cm, font=\rmfamily\footnotesize] (rew) at (7.45, 2.28) {%
   \textbf{Sharpness \& Prior Reweighting} \badgeVal \\
-  \textit{$\tilde{p}_i(c) \propto \hat{p}_i(c)^{\gamma}\nu_c$,\; $\gamma\!=\!1.05$, $\boldsymbol{\nu}\!=\!(1,1.25,1.4,1.7)$}%
+  \textit{$\tilde{p}_i(c) \propto \hat{p}_i(c)^{\gamma}\nu_c$,\; $\gamma\!=\!1.05$, $\boldsymbol{\nu}\!=\!(1,1.30,1.55,2.0)$}%
 };
 
 \node[vmint, minimum width=4.85cm, font=\rmfamily\small] (ptilde) at (7.45, 0.72) {%
@@ -100,7 +100,7 @@
 \node[vrose, vdashed, minimum width=6.05cm, font=\rmfamily\small] (fgate) at (15.40, 7.32) {%
   \textbf{Bounded Posterior Feedback Gate} \badgeVal \\
   \textit{$\mathbf{p}_i^{\mathrm{fused}} = (1-\lambda_i)\tilde{\mathbf{p}}_i + \lambda_i\mathbf{p}_i^{\mathrm{reg}}$,\; $\lambda_i\!\in\![0,0.15]$} \\
-  \textit{Stage-2 AUPRC $0.585$, Macro-F1 $0.516$}%
+  \textit{Stage-2 AUPRC $0.596$, Macro-F1 $0.521$}%
 };
 
 % Clinical screening box paired cleanly with nanobanana triage icon (visible straight shafts!)
@@ -109,8 +109,8 @@
 };
 \node[vblue, vdashed, minimum width=4.35cm, font=\rmfamily\footnotesize] (screen) at (16.10, 5.05) {%
   \textbf{Val-Tuned Operating Points} \badgeVal \\
-  \textit{Argmax ($50.0\%$) $\to$ Val-F2 ($64.6\%$)} \\
-  \textit{Val-R80 ($81.1\%$) $\to$ Val-R85 ($84.5\%$)}%
+  \textit{Argmax ($50.9\%$) $\to$ Val-F2 ($67.1\%$)} \\
+  \textit{Val-R80 ($80.5\%$) $\to$ Val-R85 ($88.1\%$)}%
 };
 
 % Real Stage-2 PR curve thumbnail cleanly BELOW screen

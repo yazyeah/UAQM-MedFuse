@@ -21,8 +21,8 @@
 
 \node[vcream, minimum width=5.00cm, font=\rmfamily\footnotesize] (k0Out) at (-0.15, 4.78) {%
   \textbf{Cohort-Calibrated Output ($k\!=\!0$)} \\
-  \textit{$\hat{\mathbf{y}}_i^{(k=0)} = \mathbf{s}_0 \odot \hat{\mathbf{y}}_i^{(0)} + \mathbf{b}_0$} \\
-  \textit{MIMIC: $14.46/9.23$ \;|\; VitalDB: $15.47/10.57$\,mmHg}%
+  \textit{Multi-branch Ridge map ($\alpha\!=\!500$, val-only)} \\
+  \textit{MIMIC: $14.28/9.19$ \;|\; VitalDB: $15.44/10.66$\,mmHg}%
 };
 
 \node[vslate, minimum width=5.00cm, font=\rmfamily\small] (distBox) at (-0.15, 1.92) {%
@@ -50,9 +50,9 @@
 };
 
 \node[vlav, minimum width=5.20cm, font=\rmfamily\footnotesize] (shrinkAff) at (7.85, 4.78) {%
-  \textbf{\small Empirical-Bayes Shrinkage Affine} \\
-  \textit{$\mathbf{s}_u = \frac{n_u \hat{\mathbf{s}}_u^{\mathrm{OLS}} + \tau \mathbf{s}_0}{n_u + \tau},\quad \mathbf{b}_u = \frac{n_u \hat{\mathbf{b}}_u + \tau \mathbf{b}_0}{n_u + \tau}$} \\
-  \textit{slope $\in[0.80,1.22]$;\; $\tau\!=\!0$ val-selected ($9.64/5.65$, $k\!=\!10$)}%
+  \textbf{\small Empirical-Bayes Ridge-Slope Affine} \\
+  \textit{$\hat{s}_{u,d} = \frac{\widehat{\mathrm{Cov}}_u + \lambda_d s_d^{\mathrm{pr}}}{\widehat{\mathrm{Var}}_u + \lambda_d} \in [0,2.5],\quad \hat{b}_{u,d} = \bar{y}_u - \hat{s}_{u,d}\bar{\hat{y}}_u$} \\
+  \textit{$\lambda\!=\!(6,6)$,\; $s^{\mathrm{pr}}\!=\!(1.0,0.5)$ val-tuned ($9.44/5.26$, $k\!=\!10$)}%
 };
 
 \node[vplotbox, inner sep=2.5pt] (budPlot) at (7.85, 1.80) {%

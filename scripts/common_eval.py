@@ -395,22 +395,27 @@ def personalize_predictions(
     query_sids: np.ndarray,
     k: int,
     mode: str = "shrinkage_affine",
-    shrinkage_tau: float = 2.0,
+    shrinkage_tau: float = 0.0,
     slope_prior: Tuple[float, float] = (1.0, 1.0),
     intercept_prior: Tuple[float, float] = (0.0, 0.0),
     slope_bounds: Tuple[float, float] = (0.80, 1.22),
+    ridge_lambda: Tuple[float, float] = (12.0, 6.0),
+    eb_slope_prior: Tuple[float, float] = (1.0, 0.5),
+    eb_slope_bounds: Tuple[float, float] = (0.0, 2.5),
 ) -> np.ndarray:
-    """Subject-specific personalization using ONLY the first k ordered support segments per subject.
+    """Vectorized subject-specific personalization using ONLY the first k ordered support segments.
 
     Modes:
       - 'none' (k=0): applies cohort-level prior (slope_prior * pred + intercept_prior) with zero target labels.
       - 'support_mean': model-free subject mean of k support labels.
       - 'last_index': model-free last-indexed support label.
       - 'intercept': subject-specific intercept shift (y_s - pred_s).mean().
-      - 'affine': unshrunk clipped subject affine (exact R1 anchor comparability).
-      - 'shrinkage_affine': empirical-Bayes shrinkage of subject (s_u, b_u) toward source-validation priors (s_0, b_0).
+      - 'affine': unshrunk clipped subject OLS affine [0.80, 1.22] (legacy anchor comparability).
+      - 'shrinkage_affine': Empirical-Bayes Ridge-slope affine personalization with validation-tuned
+        per-target ridge penalty `ridge_lambda` and slope prior `eb_slope_prior`, bounded to `eb_slope_bounds`,
+        plus optional subject-to-cohort shrinkage weight `w = k / (k + shrinkage_tau)`.
     """
-    q_pred = np.asarray(query_pred, dtype=np.float64).copy()
+    q_pred = np.asarray(query_pred, dtype=np.float64)
     s0 = np.asarray(slope_prior, dtype=np.float64)
     b0 = np.asarray(intercept_prior, dtype=np.float64)
     if k == 0 or mode == "none":
@@ -422,36 +427,61 @@ def personalize_predictions(
     sup_y = np.asarray(support_true, dtype=np.float64)
     sup_p = np.asarray(support_pred, dtype=np.float64)
 
-    out = np.empty_like(q_pred)
-    for sid in np.unique(qry_sids):
+    uniq_sids, q_gid = np.unique(qry_sids, return_inverse=True)
+    n_subj = len(uniq_sids)
+
+    # Gather first-k ordered support indices per unique query subject once (vectorized)
+    sup_idx = np.empty((n_subj, k), dtype=np.int64)
+    for i, sid in enumerate(uniq_sids):
         s_idx = np.flatnonzero(sup_sids == sid)
         s_idx = s_idx[np.argsort(sup_segs[s_idx])][:k]
         if len(s_idx) != k:
             raise ValueError(f"Subject {sid}: required {k} support samples, found {len(s_idx)}")
-        sy, sp = sup_y[s_idx], sup_p[s_idx]
-        q_mask = qry_sids == sid
-        if mode == "support_mean":
-            out[q_mask] = sy.mean(axis=0)
-        elif mode == "last_index":
-            out[q_mask] = sy[-1]
-        elif mode == "intercept":
-            out[q_mask] = q_pred[q_mask] + (sy - sp).mean(axis=0)
-        elif mode in ("affine", "shrinkage_affine"):
-            w = (k / (k + float(shrinkage_tau))) if mode == "shrinkage_affine" else 1.0
-            for j in range(2):
-                x, y = sp[:, j], sy[:, j]
-                s_hat = 1.0
-                if k >= 3 and np.std(x) > 1e-6:
-                    denom = float(np.dot(x - x.mean(), x - x.mean()))
-                    if denom > 1e-9:
-                        s_hat = float(np.clip(np.dot(x - x.mean(), y - y.mean()) / denom, slope_bounds[0], slope_bounds[1]))
-                b_hat = float(y.mean() - s_hat * x.mean())
-                s_u = w * s_hat + (1.0 - w) * s0[j]
-                b_u = w * b_hat + (1.0 - w) * b0[j]
-                out[q_mask, j] = s_u * q_pred[q_mask, j] + b_u
+        sup_idx[i] = s_idx
+
+    sy = sup_y[sup_idx]  # (U, k, 2)
+    sp = sup_p[sup_idx]  # (U, k, 2)
+    my = sy.mean(axis=1)  # (U, 2)
+    mx = sp.mean(axis=1)  # (U, 2)
+
+    if mode == "support_mean":
+        return my[q_gid].astype(np.float32)
+    if mode == "last_index":
+        return sy[:, -1, :][q_gid].astype(np.float32)
+    if mode == "intercept":
+        return (q_pred + (my - mx)[q_gid]).astype(np.float32)
+
+    if mode == "affine":
+        s_hat = np.ones((n_subj, 2), dtype=np.float64)
+        if k >= 3:
+            dx = sp - mx[:, None, :]
+            dy = sy - my[:, None, :]
+            vx = (dx * dx).mean(axis=1)
+            cov = (dx * dy).mean(axis=1)
+            valid = vx > 1e-12
+            raw_s = np.divide(cov, vx, out=np.ones_like(cov), where=valid)
+            s_hat = np.where(valid, np.clip(raw_s, slope_bounds[0], slope_bounds[1]), 1.0)
+        b_hat = my - s_hat * mx
+        return (s_hat[q_gid] * q_pred + b_hat[q_gid]).astype(np.float32)
+
+    if mode == "shrinkage_affine":
+        lam = np.asarray(ridge_lambda, dtype=np.float64)[None, :]
+        sp_prior = np.asarray(eb_slope_prior, dtype=np.float64)[None, :]
+        if k >= 3:
+            dx = sp - mx[:, None, :]
+            dy = sy - my[:, None, :]
+            vx = (dx * dx).mean(axis=1)
+            cov = (dx * dy).mean(axis=1)
+            s_hat = np.clip((cov + lam * sp_prior) / (vx + lam + 1e-9), eb_slope_bounds[0], eb_slope_bounds[1])
         else:
-            raise ValueError(f"Unknown personalization mode: {mode}")
-    return out.astype(np.float32)
+            s_hat = np.broadcast_to(sp_prior, (n_subj, 2)).copy()
+        b_hat = my - s_hat * mx
+        w = float(k) / (float(k) + float(shrinkage_tau))
+        s_u = w * s_hat + (1.0 - w) * s0[None, :]
+        b_u = w * b_hat + (1.0 - w) * b0[None, :]
+        return (s_u[q_gid] * q_pred + b_u[q_gid]).astype(np.float32)
+
+    raise ValueError(f"Unknown personalization mode: {mode}")
 
 
 def within_subject_tracking_analysis(
