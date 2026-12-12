@@ -28,7 +28,7 @@ import os
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = Path(os.environ.get("UAQM_RESULTS_DIR", str(ROOT / "results")))
-MANUSCRIPT_TEX = Path(os.environ.get("UAQM_MANUSCRIPT_TEX", str(ROOT / "manuscript" / "UAQM_MedFuse_BSPC_Manuscript.tex")))
+MANUSCRIPT_TEX = Path(os.environ.get("UAQM_MANUSCRIPT_TEX", str(ROOT / "manuscript" / "UAQM_MedFuse_Manuscript.tex")))
 
 
 class AuditTracker:

@@ -65,7 +65,7 @@ from common_eval import (
 DATA_ROOT_MIMIC = Path(os.environ.get("UAQM_MIMIC_BP_ROOT", "./data/MIMIC-BP"))
 DATA_ROOT_VITAL = Path(os.environ.get("UAQM_VITALDB_ROOT", str(REPO_ROOT / "data" / "external" / "VitalDB")))
 SPLIT_DIR = Path(os.environ.get("UAQM_OUTPUT_ROOT", str(REPO_ROOT / "outputs"))) / rt.SPLIT_NAME
-HEAD_CKPT = Path(os.environ.get("UAQM_OUTPUT_ROOT", str(REPO_ROOT / "outputs"))) / "bspc_revision_full_k10" / "feature_head_best.pt"
+HEAD_CKPT = Path(os.environ.get("UAQM_OUTPUT_ROOT", str(REPO_ROOT / "outputs"))) / "uaqm_strict_full_k10" / "feature_head_best.pt"
 
 
 def normalize_prob(p: np.ndarray) -> np.ndarray:
@@ -948,7 +948,7 @@ def main():
     device = args.device
     out_root = args.out_root
     cfg = rt.strict_cfg("optlong", str(DATA_ROOT_MIMIC), device=device, batch_size=args.batch_size)
-    cfg.OUTPUT_NAME = "bspc_revision_r2_complete"
+    cfg.OUTPUT_NAME = "uaqm_complete_pipeline"
 
     print(f"Running Revision 2 complete strict pipeline on device={device}", flush=True)
     opt_model, dual_model, head_model, head_state, prov = load_verified_models(cfg, device)

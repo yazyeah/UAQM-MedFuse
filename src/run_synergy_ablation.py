@@ -60,7 +60,7 @@ def run_one(args, variant, seed):
     import train_aqm_medfuse_mimic_bp_reg_v10_2_common as common
     quality_on, credibility_on = variant[1] == "1", variant[4] == "1"
     cfg = runtime.strict_cfg("optlong", args.data_root, args.device, args.epochs, args.batch_size)
-    cfg.OUTPUT_NAME = f"bspc_revision_factorial_{variant}_seed{seed}"
+    cfg.OUTPUT_NAME = f"uaqm_factorial_{variant}_seed{seed}"
     cfg.PROTOCOL_ID = cfg.OUTPUT_NAME
     cfg.PROTOCOL_NAME = f"From-scratch 2x2: quality routing={quality_on}; learned credibility={credibility_on}"
     cfg.SEED = seed

@@ -1,13 +1,13 @@
 {
   "total_seconds": 20.89,
   "provenance": {
-    "repair_version": "bspc_revision_v1_sync_normalized_qfeat_disjoint_scratch",
+    "repair_version": "uaqm_strict_v1_sync_normalized_qfeat_disjoint_scratch",
     "split_fingerprint": "e84c165365ed98e5fc5a3c0f264b3884c55edadbb43f2c4022215544a4dbd400",
-    "opt_ckpt": "<LOCAL_ARTIFACT_PATH>\\outputs\\bspc_revision_optlong_strict_scratch\\best_model.pt",
+    "opt_ckpt": "<LOCAL_ARTIFACT_PATH>\\outputs\\uaqm_strict_optlong_scratch\\best_model.pt",
     "opt_sha256": "5afaceab7bc53e0ce0a0810df91537da95460edd4f8af1d3eccf5d073be52419",
-    "dual_ckpt": "<LOCAL_ARTIFACT_PATH>\\outputs\\bspc_revision_dualmax_strict\\best_model.pt",
+    "dual_ckpt": "<LOCAL_ARTIFACT_PATH>\\outputs\\uaqm_strict_dualmax\\best_model.pt",
     "dual_sha256": "4aa5b000c860dbec492be7bd0e4f97830e7bcc7a8d3972a8a01c1439cdd83a71",
-    "head_ckpt": "<LOCAL_ARTIFACT_PATH>\\outputs\\bspc_revision_full_k10\\feature_head_best.pt",
+    "head_ckpt": "<LOCAL_ARTIFACT_PATH>\\outputs\\uaqm_strict_full_k10\\feature_head_best.pt",
     "head_sha256": "914fcdafe1ed310188d53306605e8922f046fd4b3ae6fdc083fd78cd63b743a9"
   },
   "zero_leakage_guarantees": {

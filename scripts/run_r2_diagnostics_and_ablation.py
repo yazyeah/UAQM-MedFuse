@@ -184,7 +184,7 @@ def main():
     rt.install_runtime_patches()
     device = "cuda" if torch.cuda.is_available() else "cpu"
     cfg = rt.strict_cfg("optlong", str(DATA_ROOT_MIMIC), device=device, batch_size=64)
-    cfg.OUTPUT_NAME = "bspc_revision_r2_diagnostics"
+    cfg.OUTPUT_NAME = "uaqm_diagnostics"
 
     opt_model, dual_model, head_model, head_state, _ = load_verified_models(cfg, device)
     splits = rt.assert_disjoint(SPLIT_DIR)
@@ -362,8 +362,8 @@ def main():
     print("[diag] Evaluating from-scratch strict backbone architectural ablation...", flush=True)
     arch_rows: List[dict] = []
     backbones = [
-        ("q0_u0 (Uniform Router + Equal Cred)", False, False, OUTPUT_ROOT / "bspc_revision_factorial_q0_u0_seed42" / "best_model.pt"),
-        ("q1_u0 (QESF Sparse Routing + Equal Cred)", True, False, OUTPUT_ROOT / "bspc_revision_factorial_q1_u0_seed42" / "best_model.pt"),
+        ("q0_u0 (Uniform Router + Equal Cred)", False, False, OUTPUT_ROOT / "uaqm_factorial_q0_u0_seed42" / "best_model.pt"),
+        ("q1_u0 (QESF Sparse Routing + Equal Cred)", True, False, OUTPUT_ROOT / "uaqm_factorial_q1_u0_seed42" / "best_model.pt"),
         ("q1_u1 (Full QESF + Learned URC Cred)", True, True, OUTPUT_ROOT / rt.OPT_NAME / "best_model.pt"),
     ]
     for v_name, q_on, u_on, ckpt in backbones:

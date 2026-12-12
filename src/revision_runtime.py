@@ -15,10 +15,10 @@ import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
-REPAIR_VERSION = "bspc_revision_v1_sync_normalized_qfeat_disjoint_scratch"
-SPLIT_NAME = "bspc_revision_strict_split"
-OPT_NAME = "bspc_revision_optlong_strict_scratch"
-DUAL_NAME = "bspc_revision_dualmax_strict"
+REPAIR_VERSION = "uaqm_strict_v1_sync_normalized_qfeat_disjoint_scratch"
+SPLIT_NAME = "uaqm_strict_split"
+OPT_NAME = "uaqm_strict_optlong_scratch"
+DUAL_NAME = "uaqm_strict_dualmax"
 
 
 def write_json(path, obj):
@@ -136,7 +136,7 @@ def strict_cfg(anchor="optlong", data_root=None, device=None, epochs=None, batch
     cfg.FEWSHOT_SUPPORT_QUERY_COUNTS = (10, 20)
     cfg.PROTOCOL_SEED = 42
     cfg.SEED = 42
-    cfg.PROTOCOL_ID = f"bspc_revision_{anchor}_strict"
+    cfg.PROTOCOL_ID = f"uaqm_strict_{anchor}"
     cfg.PROTOCOL_NAME = "Strict subject-disjoint retraining; synchronized crops; normalized descriptors"
     cfg.PROTOCOL_STRICTNESS_RANK = 1
     cfg.NUM_WORKERS = 0
