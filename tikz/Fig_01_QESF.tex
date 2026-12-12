@@ -8,7 +8,7 @@
 % =========================================================================
 % PANEL (a): Multimodal Inputs & Quality Descriptors  (x in [-3.1, 3.0])
 % =========================================================================
-\node[vpanel] (hdrA) at (-0.05, 9.55) {(a) Multimodal Inputs \& Quality};
+\node[vpanel] (hdrA) at (-0.05, 9.75) {(a) Multimodal Inputs \& Quality};
 
 \node[vplotbox, inner sep=1.8pt] (monIcon) at (-2.30, 8.28) {%
   \includegraphics[width=1.28cm]{assets/icon_physio_monitor.png}%
@@ -45,51 +45,53 @@
 \draw[varrow] (waveCap.south) -- ++(0,-0.45) -| (qpred.north);
 
 % =========================================================================
-% PANEL (b): Dual-Stream CNN-Transformer Encoders (x in [4.0, 10.1])
+% PANEL (b): Dual-Stream CNN-Transformer Encoders (Centered on x = 6.65)
 % =========================================================================
-\node[vpanel] (hdrB) at (6.72, 9.55) {(b) Dual-Stream Encoders};
+\node[vpanel] (hdrB) at (6.65, 9.75) {(b) Dual-Stream Encoders};
 
-\node[vrose, minimum width=4.15cm, font=\rmfamily\small] (patch) at (6.52, 0.85) {%
+\node[vrose, minimum width=4.90cm, font=\rmfamily\small] (patch) at (6.65, 0.65) {%
   \textbf{Patch Embedding Conv1D} \\
   \textit{$64\!\to\!160$, $k\!=\!25$, $s\!=\!16$ ($\le\!96$ tokens)}%
 };
 \drawstack{patch}{palRose}{2}{2.3}{1.9}
 
-\node[vop] (posAdd) at (6.52, 2.22) {$+$};
-\node[velabel, anchor=east] (posLbl) at (5.48, 2.22) {Pos. Enc.};
+\node[vop] (posAdd) at (6.65, 1.88) {$+$};
+\node[velabel, anchor=east] (posLbl) at (5.60, 1.88) {Pos. Enc.};
 
-% Vaswani N=3 Transformer Encoder Stack (h=8 brace & label 100% INSIDE encBox!)
-\node[vpeach, minimum width=3.45cm, font=\rmfamily\small] (mha) at (6.52, 3.60) {%
+% Vaswani N=3 Transformer Encoder Stack (100% symmetric around x = 6.65!)
+\node[vpeach, minimum width=3.45cm, font=\rmfamily\small] (mha) at (6.65, 3.62) {%
   \textbf{Multi-Head Attention} \\
   \textit{$h\!=\!8$ heads, $d_{\mathrm{model}}\!=\!160$}%
 };
 \drawstack{mha}{palPeach}{3}{2.7}{2.2}
 
-\node[vcream, minimum width=3.45cm, minimum height=17pt, font=\rmfamily\small] (an1) at (6.52, 4.92) {%
+\node[vcream, minimum width=3.45cm, minimum height=17pt, font=\rmfamily\small] (an1) at (6.65, 4.86) {%
   \textbf{Add \& Norm}%
 };
-\node[vblue, minimum width=3.45cm, font=\rmfamily\small] (ffn) at (6.52, 6.12) {%
+\node[vblue, minimum width=3.45cm, font=\rmfamily\small] (ffn) at (6.65, 6.06) {%
   \textbf{Feed-Forward (GELU)} \\
   \textit{$160\!\to\!640\!\to\!160$}%
 };
-\node[vcream, minimum width=3.45cm, minimum height=17pt, font=\rmfamily\small] (an2) at (6.52, 7.34) {%
+\node[vcream, minimum width=3.45cm, minimum height=17pt, font=\rmfamily\small] (an2) at (6.65, 7.26) {%
   \textbf{Add \& Norm}%
 };
 
-% Curly brace & h=8 node created BEFORE encBox so encBox cleanly encloses h=8!
-\draw[decorate, decoration={brace, amplitude=3.5pt}, line width=0.8pt, draw=inkDark]
-  ($(mha.north east)+(0.28,0.16)$) -- ($(mha.south east)+(0.28,-0.02)$)
-  node[midway, right=2.5pt, font=\rmfamily\itshape\scriptsize] (h8lbl) {$h\!=\!8$};
+% Curly brace & h=8 node tucked cleanly on right; symmetric padding anchors align encBox with apool & patch!
+\draw[decorate, decoration={brace, amplitude=3.2pt}, line width=0.8pt, draw=inkDark]
+  ($(mha.north east)+(0.18,0.14)$) -- ($(mha.south east)+(0.18,-0.02)$)
+  node[midway, right=2pt, font=\rmfamily\itshape\scriptsize] (h8lbl) {$h\!=\!8$};
 
-% Residual anchor marker on left so encBox encloses both residual loops AND h=8 cleanly
-\coordinate (resLeft) at ($(mha.west)+(-0.46,0)$);
+% Explicit symmetric bounds so encBox is 5.05cm wide centered at EXACT x=6.65, with generous bottom margin for residual skip!
+\coordinate (encL) at (4.35, 3.62);
+\coordinate (encR) at (8.95, 3.62);
+\coordinate (encB) at (6.65, 2.62);
 \begin{scope}[on background layer]
-  \node[vframe, fit=(mha)(an1)(ffn)(an2)(h8lbl)(resLeft), inner xsep=7pt, inner ysep=10pt] (encBox) {};
+  \node[vframe, fit=(mha)(an1)(ffn)(an2)(h8lbl)(encL)(encR)(encB), inner xsep=5pt, inner ysep=6.5pt] (encBox) {};
 \end{scope}
-\node[font=\rmfamily\bfseries\small, text=inkDark, anchor=west] at ($(encBox.east)+(0.08,0)$) {$N\!=\!3$};
+\node[font=\rmfamily\bfseries\small, text=inkDark, anchor=west] at ($(encBox.east)+(0.10,0)$) {$N\!=\!3$};
 
-% Top Attentive Pooling + Skip aligned at EXACT y=8.50 with Panel (c) Modality Tokens!
-\node[vlav, minimum width=4.15cm, font=\rmfamily\small] (apool) at (6.52, 8.50) {%
+% Top Attentive Pooling + Skip: EXACT same center x=6.65 & matching width (4.90cm), generous 0.44cm vertical gap above encBox!
+\node[vlav, minimum width=4.90cm, font=\rmfamily\small] (apool) at (6.65, 8.64) {%
   \textbf{Attentive Pool + Skip} \textit{$\Rightarrow \mathbf{h}_i^{(m)}\!\in\!\mathbb{R}^{160}$}%
 };
 \drawstack{apool}{palLav}{2}{2.3}{1.9}
@@ -102,21 +104,25 @@
 \draw[varrow] (an1.north) -- (ffn.south);
 \draw[varrow] (ffn.north) -- (an2.south);
 \draw[varrow] (an2.north) -- (apool.south);
-% Vaswani Fig. 1 residual skip loops cleanly inside encBox
-\draw[varrow] ($(posAdd.north)+(0,0.28)$) -| ($(mha.west)+(-0.36,0)$) |- (an1.west);
-\draw[varrow] ($(an1.north)+(0,0.22)$) -| ($(ffn.west)+(-0.36,0)$) |- (an2.west);
+% Vaswani Fig. 1 residual skip loops with crisp junction dots WELL INSIDE encBox (zero border overlap!)
+\coordinate (skip1) at (6.65, 2.78);
+\coordinate (skip2) at (6.65, 5.34);
+\fill[inkDark] (skip1) circle (1.25pt);
+\fill[inkDark] (skip2) circle (1.25pt);
+\draw[varrow] (skip1) -| ($(mha.west)+(-0.42,0)$) |- (an1.west);
+\draw[varrow] (skip2) -| ($(ffn.west)+(-0.42,0)$) |- (an2.west);
 
 % =========================================================================
 % PANEL (c): Quality-Conditioned Sparse MoE Fusion (Symmetric Weighted Fusion!)
 % =========================================================================
-\node[vpanel] (hdrC) at (14.85, 9.55) {(c) Quality-Conditioned Sparse MoE};
+\node[vpanel] (hdrC) at (14.85, 9.75) {(c) Quality-Conditioned Sparse MoE};
 
-% Row 1 at EXACT y=8.50 -> 100% DEAD-STRAIGHT horizontal arrow from apool.east!
-\node[vslate, minimum width=3.15cm, font=\rmfamily\small] (tok) at (12.80, 8.50) {%
+% Row 1 at EXACT y=8.64 -> 100% DEAD-STRAIGHT horizontal arrow from apool.east!
+\node[vslate, minimum width=3.15cm, font=\rmfamily\small] (tok) at (12.80, 8.64) {%
   \textbf{Modality Tokens} \\
   \textit{$\mathbf{t}_i^{(m)}\!=\![\mathbf{h}_i^{(m)}, q_i^{(m)}, a_i^{(m)}]$}%
 };
-\node[vlav, minimum width=3.15cm, font=\rmfamily\small] (cross) at (16.90, 8.50) {%
+\node[vlav, minimum width=3.15cm, font=\rmfamily\small] (cross) at (16.90, 8.64) {%
   \textbf{Cross-Modal} \\
   \textit{$\mathbf{c}_i\!=\![|\mathbf{t}_p\!-\!\mathbf{t}_e|,\; \mathbf{t}_p\!\odot\!\mathbf{t}_e]$}%
 };
